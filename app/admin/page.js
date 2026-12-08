@@ -38,6 +38,8 @@ export default function Admin() {
   const [inputMode, setInputMode] = useState("link");
   const [uploadedFileName, setUploadedFileName] = useState("");
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [itemSuccessMsg, setItemSuccessMsg] = useState("");
   const [channelVideos, setChannelVideos] = useState([
     {
       videoId: "BbZdfLXfW9A",
@@ -405,8 +407,8 @@ export default function Admin() {
   const handleContentFileUpload = (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (f.size > 4.5 * 1024 * 1024) {
-      return alert("ගොනුවේ ප්‍රමාණය 4.5MB ට අඩු විය යුතුය. විශාල වීඩියෝ සඳහා YouTube හෝ Google Drive Link භාවිතා කරන්න.");
+    if (f.size > 3.5 * 1024 * 1024) {
+      return alert("ගොනුවේ ප්‍රමාණය 3.5MB ට අඩු විය යුතුය. විශාල වීඩියෝ හෝ PDF සඳහා YouTube හෝ Google Drive Link භාවිතා කරන්න.");
     }
     setUploadingFile(true);
     setUploadedFileName(f.name);
@@ -440,9 +442,22 @@ export default function Admin() {
 
   const handleAddItem = (e) => {
     e.preventDefault();
+    if (uploadingFile) {
+      return alert("ගොනුව තවමත් සූදානම් වෙමින් පවතී. තත්පර කිහිපයක් රැඳී සිට නැවත උත්සාහ කරන්න.");
+    }
     const fid = ni.fid || selectedFolderForContent || S.folders[0]?.id;
-    if (!fid || !ni.title.trim() || !ni.url.trim()) {
-      return alert("කරුණාකර මාතෘකාව සහ සබැඳිය (හෝ Upload කළ ගොනුව) ඇතුළත් කරන්න.");
+    if (!fid) {
+      return alert("කරුණාකර මාසික පන්තියක් තෝරන්න.");
+    }
+    if (!ni.title.trim()) {
+      return alert("කරුණාකර පාඩමේ මාතෘකාව (Title) ඇතුළත් කරන්න.");
+    }
+    if (!ni.url.trim()) {
+      return alert(
+        inputMode === "upload"
+          ? "කරුණාකර පරිගණකයෙන් හෝ දුරකථනයෙන් ගොනුවක් (PDF / Video / Image) තෝරන්න."
+          : "කරුණාකර Link එක (YouTube / Zoom / Google Drive) ඇතුළත් කරන්න."
+      );
     }
 
     const isYt = isYoutubeUrl(ni.url);
@@ -468,33 +483,41 @@ export default function Admin() {
       setEditingItemId(null);
       setNi(prev => ({ ...prev, title: "", url: "", fileName: "", schedule: "" }));
       setUploadedFileName("");
-      alert("පාඩම් විස්තර සාර්ථකව යාවත්කාලීන කරන ලදී!");
+      setFileInputKey(k => k + 1);
+      setItemSuccessMsg("✅ පාඩම් විස්තර සාර්ථකව යාවත්කාලීන කරන ලදී!");
+      setTimeout(() => setItemSuccessMsg(""), 4000);
       return;
     }
 
+    const newItemObj = {
+      id: uid(),
+      fid,
+      type: finalType,
+      week: ni.week || "1 වන සතිය",
+      subject: ni.subject,
+      title: ni.title.trim(),
+      url: ni.url.trim(),
+      fileName: ni.fileName || "",
+      schedule: ni.schedule?.trim() || ""
+    };
+
     update(d => {
-      d.items.push({
-        id: uid(),
-        fid,
-        type: finalType,
-        week: ni.week || "1 වන සතිය",
-        subject: ni.subject,
-        title: ni.title.trim(),
-        url: ni.url.trim(),
-        fileName: ni.fileName || "",
-        schedule: ni.schedule?.trim() || ""
-      });
+      d.items.push(newItemObj);
     });
 
+    setSelectedFolderForContent(fid);
     setNi(prev => ({
       ...prev,
+      fid,
       title: "",
       url: "",
       fileName: "",
       schedule: ""
     }));
     setUploadedFileName("");
-    alert("නව ඉගෙනුම් අයිතමය (Zoom / Video / PDF) අදාළ මාසයට සාර්ථකව එක් කරන ලදී!");
+    setFileInputKey(k => k + 1);
+    setItemSuccessMsg(`✅ "${newItemObj.title}" සාර්ථකව එක් කරන ලදී!`);
+    setTimeout(() => setItemSuccessMsg(""), 4000);
   };
 
   const handleSaveGradeDetails = (e) => {
@@ -1969,6 +1992,7 @@ export default function Admin() {
                         }}
                       >
                         <input
+                          key={fileInputKey}
                           type="file"
                           accept=".pdf,image/*,video/*,.doc,.docx"
                           onChange={handleContentFileUpload}
@@ -1985,11 +2009,29 @@ export default function Admin() {
                     )}
                   </div>
 
+                  {itemSuccessMsg && (
+                    <div
+                      style={{
+                        padding: "10px 14px",
+                        borderRadius: "10px",
+                        background: "rgba(16, 185, 129, 0.16)",
+                        border: "1px solid var(--green)",
+                        color: "var(--green)",
+                        fontWeight: 700,
+                        fontSize: "13.5px",
+                        marginBottom: "10px"
+                      }}
+                    >
+                      {itemSuccessMsg}
+                    </div>
+                  )}
+
                   <div style={{ marginTop: "auto", paddingTop: "10px" }}>
                     <button
                       type="submit"
+                      disabled={uploadingFile}
                       className="adm-chip gold"
-                      style={{ width: "100%", justifyContent: "center", padding: "12px 18px", fontSize: "15px" }}
+                      style={{ width: "100%", justifyContent: "center", padding: "12px 18px", fontSize: "15px", opacity: uploadingFile ? 0.6 : 1 }}
                     >
                       {editingItemId
                         ? "💾 Save Lesson Changes"
