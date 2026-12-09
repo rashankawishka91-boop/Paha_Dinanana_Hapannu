@@ -1,0 +1,26 @@
+{
+  "name": "පහ දිනන හපන්නු | 190+ පේපර් පන්තිය",
+  "short_name": "පහ දිනන හපන්නු",
+  "description": "ලංකාවේ අංක 1 ශිෂ්‍යත්ව 190+ පේපර් පන්තිය — වීඩියෝ, පේපර් සහ AI සහයක සමඟ.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b1120",
+  "theme_color": "#f59e0b",
+  "lang": "si",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

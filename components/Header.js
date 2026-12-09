@@ -39,6 +39,15 @@ export default function Header() {
         >
           🤖 <span>{isSi ? "190+ AI සහයක" : "190+ AI Tutor"}</span>
         </Link>
+        <button
+          type="button"
+          className="hd-btn hd-btn-ghost"
+          onClick={() => window.dispatchEvent(new Event("pwa-open-install"))}
+          style={{ borderColor: "rgba(245, 158, 11, 0.45)", color: "#fbbf24" }}
+          title={isSi ? "Phone එකට App එක Install කරගන්න" : "Install Phone App"}
+        >
+          📲 <span>{isSi ? "App එක ගන්න" : "Install App"}</span>
+        </button>
       </div>
 
       {/* Middle: Centered Brand Logo & Title */}
