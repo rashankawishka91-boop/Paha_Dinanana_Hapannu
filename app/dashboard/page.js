@@ -5,42 +5,78 @@ import Link from "next/link";
 import { useApp, uid, readFile, getYoutubeEmbedUrl } from "../../lib/Provider";
 import VideoPlayer from "../../components/VideoPlayer";
 
+function getShortMonthLabel(monthStr, isSi) {
+  const m = String(monthStr || "");
+  const map = [
+    ["ජනවාරි", isSi ? "ජන" : "Jan"],
+    ["පෙබරවාරි", isSi ? "පෙබ" : "Feb"],
+    ["මාර්තු", isSi ? "මාර්" : "Mar"],
+    ["අප්‍රේල්", isSi ? "අප්‍රේ" : "Apr"],
+    ["මැයි", isSi ? "මැයි" : "May"],
+    ["ජූනි", isSi ? "ජූනි" : "Jun"],
+    ["ජූලි", isSi ? "ජූලි" : "Jul"],
+    ["අගෝස්තු", isSi ? "අගෝ" : "Aug"],
+    ["සැප්තැම්බර්", isSi ? "සැප්" : "Sep"],
+    ["ඔක්තෝබර්", isSi ? "ඔක්" : "Oct"],
+    ["නොවැම්බර්", isSi ? "නොවැ" : "Nov"],
+    ["දෙසැම්බර්", isSi ? "දෙසැ" : "Dec"],
+  ];
+  for (const [siName, short] of map) {
+    if (m.includes(siName)) return short;
+  }
+  const words = m.replace(/\d+/g, "").trim().split(/\s+/);
+  return (words[0] || m).slice(0, 4);
+}
+
+function LockIcon({ unlocked }) {
+  if (unlocked) {
+    return (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+        <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  );
+}
+
 export default function Dash() {
-  const { S, update, me, login, lang, theme, ready } = useApp();
+  const { S, update, me, login, lang, toggleLang, ready } = useApp();
   const router = useRouter();
-
   const isSi = lang === "si";
-  const isDark = theme === "dark";
 
-  // Default landing tab: "all_packages" (Monthly classes)
-  const [activeTab, setActiveTab] = useState("all_packages");
   const [selectedGrade, setSelectedGrade] = useState(5);
-  const [monthFilter, setMonthFilter] = useState("all"); // "all", "current", "previous", "unlocked"
-  const [open, setOpen] = useState(null);
-  const [pay, setPay] = useState(null);
+  const [selectedFolderId, setSelectedFolderId] = useState(null);
+  const [payModalFolder, setPayModalFolder] = useState(null);
   const [file, setFile] = useState(null);
   const [filePreview, setFilePreview] = useState(null);
   const [copiedBank, setCopiedBank] = useState(false);
-  const [activeSubjectFilter, setActiveSubjectFilter] = useState("all");
-  const [activeTypeFilter, setActiveTypeFilter] = useState("all"); // "all", "zoom", "video", "pdf"
   const [theaterVideo, setTheaterVideo] = useState(null);
   const [viewPdfItem, setViewPdfItem] = useState(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
 
-  // Speed Practice Timer state
-  const [timerSeconds, setTimerSeconds] = useState(45 * 60);
-  const [timerRunning, setTimerRunning] = useState(false);
-
-  // Student Verification & Automatic Grade Personalization on Login
   useEffect(() => {
     if (!ready) return;
-    const currentId = localStorage.getItem("paha_dinana_me") || localStorage.getItem("cls_me");
-    const activeUser = S.users.find(u => u.id === currentId || u.id === me?.id);
+    const currentId =
+      typeof window !== "undefined"
+        ? localStorage.getItem("paha_dinana_me") || localStorage.getItem("cls_me")
+        : null;
+    const activeUser = S.users.find((u) => u.id === currentId || u.id === me?.id);
 
     if (!activeUser) {
       router.replace("/login");
-    } else if (activeUser.admin) {
+      return;
+    }
+    if (activeUser.admin) {
       router.replace("/admin");
-    } else if (!me && activeUser) {
+      return;
+    }
+    if (!me && activeUser) {
       login(activeUser.id);
     }
     if (activeUser?.grade) {
@@ -49,1737 +85,1297 @@ export default function Dash() {
     }
     if (typeof window !== "undefined") {
       const openParam = new URLSearchParams(window.location.search).get("open");
-      if (openParam) {
-        setOpen(openParam);
-      }
+      if (openParam) setSelectedFolderId(openParam);
     }
   }, [ready, me, S.users, router, login]);
 
-  useEffect(() => {
-    let interval = null;
-    if (timerRunning && timerSeconds > 0) {
-      interval = setInterval(() => {
-        setTimerSeconds(s => s - 1);
-      }, 1000);
-    } else if (timerSeconds === 0) {
-      setTimerRunning(false);
-    }
-    return () => clearInterval(interval);
-  }, [timerRunning, timerSeconds]);
+  const currentMe =
+    me ||
+    S.users.find(
+      (u) =>
+        u.id ===
+        (typeof window !== "undefined" ? localStorage.getItem("paha_dinana_me") : null)
+    );
 
-  if (!ready) {
+  const gradeFolders = (S.folders || []).filter(
+    (f) => Number(f.grade || 5) === Number(selectedGrade)
+  );
+
+  // Pick initial active folder cleanly (current month first, else first available)
+  useEffect(() => {
+    if (gradeFolders.length === 0) {
+      setSelectedFolderId(null);
+      return;
+    }
+    if (selectedFolderId && gradeFolders.some((f) => f.id === selectedFolderId)) {
+      return;
+    }
+    const currentMonth =
+      gradeFolders.find((f) => f.isCurrentMonth || f.is_current_month) ||
+      gradeFolders[0];
+    setSelectedFolderId(currentMonth.id);
+  }, [selectedGrade, gradeFolders, selectedFolderId]);
+
+  if (!ready || !currentMe || currentMe.admin) {
     return (
-      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#fbf6ee", color: "#2a1418", fontFamily: "Nunito, sans-serif" }}>
-        <p style={{ fontWeight: 700 }}>Loading Student Dashboard...</p>
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          background: "#ffffff",
+          color: "#7a1c24",
+          fontFamily: "'Figtree', 'Noto Sans Sinhala', sans-serif",
+          fontWeight: 700,
+        }}
+      >
+        {isSi ? "පූරණය වෙමින්..." : "Loading..."}
       </div>
     );
   }
 
-  const currentMe = me || S.users.find(u => u.id === (typeof window !== "undefined" ? localStorage.getItem("paha_dinana_me") : null));
-  if (!currentMe || currentMe.admin) return null;
+  const getPayStatus = (fid) =>
+    (S.pays.filter((p) => p.uid === currentMe.id && p.fid === fid).pop() || {})
+      .status || "none";
 
-  const st = fid =>
-    (S.pays.filter(p => p.uid === currentMe.id && p.fid === fid).pop() || {}).status || "none";
+  const activeFolder =
+    gradeFolders.find((f) => f.id === selectedFolderId) || gradeFolders[0] || null;
+  const activeStatus = activeFolder ? getPayStatus(activeFolder.id) : "none";
+  const isUnlocked = activeStatus === "approved";
+
+  const folderItems = activeFolder
+    ? (S.items || []).filter((i) => i.fid === activeFolder.id)
+    : [];
+  const zoomItems = folderItems.filter((i) => i.type === "zoom");
+  const videoItems = folderItems.filter(
+    (i) => i.type === "video" || (i.type !== "zoom" && i.type !== "pdf" && getYoutubeEmbedUrl(i.url))
+  );
+  const pdfItems = folderItems.filter((i) => i.type === "pdf");
+
+  const zoomUrl =
+    zoomItems[0]?.url || activeFolder?.zoomUrl || activeFolder?.zoom_url || "";
+  const zoomSchedule =
+    activeFolder?.zoomSchedule ||
+    activeFolder?.zoom_schedule ||
+    zoomItems[0]?.schedule ||
+    (isSi ? "සෑම සතියකම සජීවී පන්තිය" : "Weekly Live Class");
+
+  const whatsappUrl = `https://wa.me/${(S.set?.hotline || "94705771778").replace(/\D/g, "")}`;
+  const studentInitial = (currentMe.name || "S").trim().charAt(0).toUpperCase();
 
   const handleGradeChange = (newGrade) => {
     const gNum = Number(newGrade) || 5;
     setSelectedGrade(gNum);
-    update(s => {
-      const u = s.users.find(x => x.id === currentMe.id);
+    setSelectedFolderId(null);
+    update((s) => {
+      const u = s.users.find((x) => x.id === currentMe.id);
       if (u) u.grade = gNum;
     });
   };
 
-  const handleEnterMonth = (folder) => {
-    const status = st(folder.id);
-    if (status === "approved") {
-      setActiveSubjectFilter("all");
-      setActiveTypeFilter("all");
-      setOpen(folder.id);
-    } else if (status === "pending") {
-      alert(
-        "ඔබගේ ගෙවීම් රිසිට්පත ගුරුතුමා විසින් පරීක්ෂා කරමින් පවතී. අනුමත වූ වහාම මෙම මාසයේ සියලුම පන්ති විවෘත වේ."
-      );
-    } else {
-      setPay(folder);
-    }
+  const recordZoomAttendance = (folderId) => {
+    if (!currentMe || !folderId) return;
+    const todayStr = new Date().toLocaleDateString();
+    update((s) => {
+      if (!s.attendance) s.attendance = {};
+      const key = `${folderId}__${currentMe.id}`;
+      const existing = s.attendance[key] || { sessions: {}, lastJoined: "", weekDates: {} };
+      s.attendance[key] = {
+        ...existing,
+        sessions: { ...(existing.sessions || {}), "Live Zoom": true },
+        weekDates: { ...(existing.weekDates || {}), "Live Zoom": todayStr },
+        lastJoined: new Date().toLocaleString(),
+      };
+    });
   };
 
-  const onFileChange = e => {
-    const f = e.target.files[0];
+  const onFileChange = (e) => {
+    const f = e.target.files?.[0];
     if (!f) return;
     setFile(f);
     const reader = new FileReader();
-    reader.onload = ev => setFilePreview(ev.target.result);
+    reader.onload = (ev) => setFilePreview(ev.target.result);
     reader.readAsDataURL(f);
   };
 
-  const send = () => {
+  const submitPaymentSlip = () => {
     if (!file) {
-      return alert("කරුණාකර රිසිට්පත් ඡායාරූපය තෝරන්න.");
+      return alert(
+        isSi
+          ? "කරුණාකර ගෙවීම් රිසිට්පත තෝරන්න."
+          : "Please select your payment slip image."
+      );
     }
     if (file.size > 1.5e6) {
-      return alert("රූපයේ ප්‍රමාණය 1.5MB ට අඩු විය යුතුය.");
+      return alert(
+        isSi
+          ? "රූපයේ ප්‍රමාණය 1.5MB ට අඩු විය යුතුය."
+          : "Image size must be under 1.5MB."
+      );
     }
-
-    readFile(file, d => {
-      update(s => {
+    readFile(file, (d) => {
+      update((s) => {
         s.pays.push({
           id: uid(),
           uid: currentMe.id,
-          fid: pay.id,
+          fid: payModalFolder.id,
           slip: d,
           status: "pending",
-          date: new Date().toLocaleDateString()
+          date: new Date().toLocaleDateString(),
         });
       });
-      setPay(null);
+      setPayModalFolder(null);
       setFile(null);
       setFilePreview(null);
       alert(
-        "මාසික ගෙවීම් රිසිට්පත සාර්ථකව ලැබුණි! ගුරුතුමා අනුමත කළ විගස මෙම මාසයේ සියලුම පන්ති (Zoom, Video, PDF) විවෘත වේ."
+        isSi
+          ? "රිසිට්පත සාර්ථකව යවන ලදී! ගුරුතුමා අනුමත කළ විගස මෙම මාසය විවෘත වේ."
+          : "Payment slip submitted! Your month will unlock as soon as the teacher approves it."
       );
     });
   };
 
   const copyBankInfo = () => {
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(S.set.bank);
+      navigator.clipboard.writeText(S.set?.bank || "");
       setCopiedBank(true);
-      setTimeout(() => setCopiedBank(false), 2500);
+      setTimeout(() => setCopiedBank(false), 2200);
     }
   };
 
-  // Automatically mark student attendance when they join a Zoom Live Class
-  const recordZoomAttendance = (folderId, weekLabel = "1 වන සතිය") => {
-    if (!currentMe || !folderId) return;
-    const todayStr = new Date().toLocaleDateString();
-    update(s => {
-      if (!s.attendance) s.attendance = {};
-      const key = `${folderId}__${currentMe.id}`;
-      const existing = s.attendance[key] || { sessions: {}, lastJoined: "", weekDates: {} };
-      existing.sessions[weekLabel] = "present";
-      existing.lastJoined = new Date().toLocaleString();
-      if (!existing.weekDates) existing.weekDates = {};
-      existing.weekDates[weekLabel] = todayStr;
-      s.attendance[key] = existing;
-    });
+  const handleJoinLiveOrUnlock = () => {
+    if (!activeFolder) return;
+    if (!isUnlocked) {
+      if (activeStatus === "pending") {
+        alert(
+          isSi
+            ? "ඔබගේ රිසිට්පත පරීක්ෂා කරමින් පවතී. ඉක්මනින් අනුමත වනු ඇත."
+            : "Your payment slip is pending approval."
+        );
+      } else {
+        setPayModalFolder(activeFolder);
+      }
+      return;
+    }
+    if (zoomUrl) {
+      recordZoomAttendance(activeFolder.id);
+      window.open(zoomUrl, "_blank", "noopener,noreferrer");
+    } else {
+      alert(
+        isSi
+          ? "සජීවී Zoom සබැඳිය පන්ති වේලාවට පෙර මෙහි යාවත්කාලීන කෙරේ."
+          : "Zoom link will be updated here before the live class."
+      );
+    }
   };
 
-  const formatTimer = secs => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  const handleOpenVideo = (item) => {
+    if (!isUnlocked) {
+      if (activeStatus === "pending") {
+        alert(
+          isSi
+            ? "ඔබගේ රිසිට්පත අනුමත වූ වහාම වීඩියෝ නැරඹිය හැක."
+            : "Videos will unlock once your payment is approved."
+        );
+      } else if (activeFolder) {
+        setPayModalFolder(activeFolder);
+      }
+      return;
+    }
+    setTheaterVideo(item);
   };
 
-  const setTimerPreset = mins => {
-    setTimerRunning(false);
-    setTimerSeconds(mins * 60);
+  const handleOpenPdf = (item) => {
+    if (!isUnlocked) {
+      if (activeStatus === "pending") {
+        alert(
+          isSi
+            ? "ඔබගේ රිසිට්පත අනුමත වූ වහාම PDF ලබාගත හැක."
+            : "PDFs will unlock once your payment is approved."
+        );
+      } else if (activeFolder) {
+        setPayModalFolder(activeFolder);
+      }
+      return;
+    }
+    setViewPdfItem(item);
   };
 
-  // All monthly folders for the student's selected grade (Current month sorted first)
-  const gradeFolders = S.folders
-    .filter(f => Number(f.grade) === Number(selectedGrade))
-    .sort((a, b) => (b.isCurrentMonth ? 1 : 0) - (a.isCurrentMonth ? 1 : 0));
-
-  // Filtered months based on Current / Previous / Unlocked / All filter
-  const displayedMonths = gradeFolders.filter(f => {
-    if (monthFilter === "current") return Boolean(f.isCurrentMonth);
-    if (monthFilter === "previous") return !f.isCurrentMonth;
-    if (monthFilter === "unlocked") return st(f.id) === "approved";
-    return true;
-  });
-
-  const myUnlockedFolders = gradeFolders.filter(f => st(f.id) === "approved");
-  const mySlips = S.pays.filter(p => p.uid === currentMe.id);
-  const currentMonthFolder = gradeFolders.find(f => f.isCurrentMonth) || gradeFolders[0];
-  const avatarLetter = (currentMe.name || "S").trim().charAt(0).toUpperCase();
-
-  const formatRs = (val) => {
-    const num = Number(val) || (Number(selectedGrade) === 3 ? 800 : 1000);
-    return `Rs. ${num.toLocaleString()}`;
+  const handleLogout = () => {
+    login(null);
+    router.replace("/login");
   };
 
-  const getCountsForFolder = (folder) => {
-    if (!folder) return { zCount: 2, vCount: 2, pCount: 2 };
-    const mItems = S.items.filter(i => i.fid === folder.id);
-    const zCount = mItems.filter(i => i.type === "zoom").length + (folder.zoomUrl ? 1 : 0);
-    const vCount = mItems.filter(i => i.type === "video" || getYoutubeEmbedUrl(i.url)).length;
-    const pCount = mItems.filter(i => i.type === "pdf").length;
-    return {
-      zCount: zCount || 2,
-      vCount: vCount || 2,
-      pCount: pCount || 2
-    };
-  };
-
-  const heroCounts = getCountsForFolder(currentMonthFolder);
-  const heroStatus = currentMonthFolder ? st(currentMonthFolder.id) : "none";
-  const heroUnlocked = heroStatus === "approved";
-  const heroPending = heroStatus === "pending";
+  const statusBadgeText =
+    activeStatus === "approved"
+      ? isSi
+        ? "Paid"
+        : "Paid"
+      : activeStatus === "pending"
+      ? isSi
+        ? "Pending"
+        : "Pending"
+      : isSi
+      ? "Pay to unlock"
+      : "Pay to unlock";
 
   return (
-    <div className={`sd-root ${isDark ? "sd-dark" : "sd-light"}`}>
-      <style jsx global>{`
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700&family=Nunito:wght@400;600;800&display=swap');
+    <div className="pdh-dash-shell">
+      {/* Mobile Top Maroon Header */}
+      <header className="pdh-mobile-topbar">
+        <div>
+          <div className="pdh-mobile-title">
+            {isSi ? "190+ පේපර් පන්තිය" : "190+ Paper Class"}
+          </div>
+          <div className="pdh-mobile-sub">
+            {isSi ? `${selectedGrade} ශ්‍රේණිය` : `Grade ${selectedGrade}`}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="pdh-mobile-avatar"
+          onClick={() => setShowProfileModal(true)}
+          aria-label="Profile"
+        >
+          {studentInitial}
+        </button>
+      </header>
 
-        .sd-root {
-          --bg: #fbf6ee;
-          --panel: #fff;
-          --panel2: #f6ecdd;
-          --ink: #2a1418;
-          --muted: #6b5358;
-          --line: #e8d9c4;
-          --gold: #b86e00;
-          --goldbg: #ffe3ad;
-          --green: #0f7a4b;
-          --greenbg: #d9f3e5;
-          --maroon: #5a1424;
-          --lockbg: #eee6dc;
-          background: var(--bg);
-          color: var(--ink);
-          font-family: "Nunito", "Noto Sans Sinhala", system-ui, sans-serif;
-          line-height: 1.6;
-          font-size: 16px;
-          min-height: 100vh;
-          transition: background 0.25s ease, color 0.25s ease;
-        }
-
-        .sd-root.sd-dark {
-          --bg: #1a0c10;
-          --panel: #2a1519;
-          --panel2: #351b20;
-          --ink: #fff4e6;
-          --muted: #d2b9b4;
-          --line: #4a2a30;
-          --gold: #ffc65a;
-          --goldbg: #4a3411;
-          --green: #1fa86a;
-          --greenbg: #12402b;
-          --maroon: #4a1220;
-          --lockbg: #3a2428;
-        }
-
-        .sd-root.sd-dark .sd-brand,
-        .sd-root.sd-dark .sd-h1 {
-          color: #fff4e6;
-        }
-
-        .sd-root.sd-dark .sd-btn.alt {
-          color: var(--gold) !important;
-          border-color: var(--gold);
-        }
-
-        .sd-root .si {
-          font-family: "Noto Sans Sinhala", "Nunito", sans-serif;
-        }
-
-        .sd-app {
-          display: grid;
-          grid-template-columns: 250px minmax(0, 1fr);
-          min-height: calc(100vh - 58px);
-          width: 100%;
-        }
-
-        .sd-aside {
-          background: var(--panel);
-          border-right: 1px solid var(--line);
-          padding: 20px 14px;
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-        }
-
-        .sd-brand {
-          font-weight: 800;
-          font-size: 18px;
-          padding: 4px 10px 16px;
-          color: var(--maroon);
-        }
-
-        .sd-me {
-          display: flex;
-          gap: 10px;
-          align-items: center;
-          background: var(--panel2);
-          border-radius: 14px;
-          padding: 12px;
-          margin-bottom: 12px;
-        }
-
-        .sd-av {
-          width: 42px;
-          height: 42px;
-          border-radius: 50%;
-          background: var(--gold);
-          color: #fff;
-          display: grid;
-          place-items: center;
-          font-weight: 800;
-          flex-shrink: 0;
-        }
-
-        .sd-me b {
-          display: block;
-          line-height: 1.2;
-          color: var(--ink);
-        }
-
-        .sd-me span {
-          font-size: 13px;
-          color: var(--muted);
-        }
-
-        .sd-nav {
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-        }
-
-        .sd-nav-item {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 11px 14px;
-          border-radius: 12px;
-          color: var(--ink);
-          background: transparent;
-          border: 0;
-          text-decoration: none;
-          font-weight: 600;
-          font-size: 15.5px;
-          cursor: pointer;
-          text-align: left;
-          width: 100%;
-          box-shadow: none;
-        }
-
-        .sd-nav-item:hover {
-          background: var(--panel2);
-          transform: none;
-          box-shadow: none;
-        }
-
-        .sd-nav-item.on {
-          background: var(--maroon);
-          color: var(--bg);
-        }
-
-        .sd-nav-item em {
-          font-style: normal;
-          font-size: 13px;
-          background: var(--goldbg);
-          color: var(--gold);
-          padding: 0 9px;
-          border-radius: 99px;
-          font-weight: 700;
-        }
-
-        .sd-main {
-          padding: 28px clamp(20px, 3vw, 44px) 100px;
-          width: 100%;
-          max-width: 100%;
-          box-sizing: border-box;
-        }
-
-        .sd-crumb-bar {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 10px;
-        }
-
-        .sd-crumb {
-          font-size: 14px;
-          color: var(--muted);
-        }
-
-        .sd-h1 {
-          font-size: clamp(26px, 3.2vw, 34px);
-          margin: 4px 0 22px;
-          color: var(--maroon);
-          font-weight: 800;
-          line-height: 1.25;
-        }
-
-        .sd-hero {
-          display: grid;
-          grid-template-columns: 1fr 300px;
-          gap: 0;
-          background: var(--panel);
-          border: 2px solid var(--gold);
-          border-radius: 22px;
-          overflow: hidden;
-          width: 100%;
-        }
-
-        .sd-hero .l {
-          padding: 26px 30px;
-        }
-
-        .sd-tag {
-          display: inline-block;
-          font-size: 13px;
-          font-weight: 700;
-          padding: 3px 12px;
-          border-radius: 99px;
-          margin: 0 6px 10px 0;
-        }
-
-        .sd-tag.t-now {
-          background: var(--goldbg);
-          color: var(--gold);
-        }
-
-        .sd-tag.t-ok {
-          background: var(--greenbg);
-          color: var(--green);
-        }
-
-        .sd-tag.t-lock {
-          background: var(--lockbg);
-          color: var(--muted);
-        }
-
-        .sd-hero h2 {
-          font-size: clamp(20px, 2.2vw, 25px);
-          line-height: 1.4;
-          margin: 0 0 8px;
-          color: var(--ink);
-          font-weight: 800;
-        }
-
-        .sd-hero p {
-          margin: 0 0 18px;
-          color: var(--muted);
-          max-width: 100%;
-        }
-
-        .sd-perks {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 10px;
-        }
-
-        .sd-perk {
-          background: var(--panel2);
-          border-radius: 14px;
-          padding: 12px 14px;
-        }
-
-        .sd-perk b {
-          font-size: 22px;
-          display: block;
-          line-height: 1.1;
-          color: var(--ink);
-        }
-
-        .sd-perk span {
-          font-size: 13.5px;
-          color: var(--muted);
-        }
-
-        .sd-subj {
-          margin-top: 14px;
-          font-size: 14px;
-          color: var(--muted);
-        }
-
-        .sd-hero .r {
-          background: var(--maroon);
-          color: #fff4e6;
-          padding: 26px;
-          display: flex;
-          flex-direction: column;
-          justify-content: center;
-          text-align: center;
-          gap: 6px;
-        }
-
-        .sd-hero .r small {
-          opacity: 0.85;
-          font-size: 14px;
-        }
-
-        .sd-price {
-          font-size: 44px;
-          font-weight: 800;
-          line-height: 1.1;
-          color: #ffd27a;
-        }
-
-        .sd-btn {
-          display: inline-block;
-          background: var(--green);
-          color: #fff !important;
-          font-weight: 800;
-          text-decoration: none;
-          padding: 13px 16px;
-          border-radius: 14px;
-          margin-top: 10px;
-          font-size: 16px;
-          border: 0;
-          cursor: pointer;
-          text-align: center;
-          box-shadow: none;
-        }
-
-        .sd-btn:hover {
-          filter: brightness(1.08);
-          transform: none;
-        }
-
-        .sd-btn.alt {
-          background: transparent;
-          color: var(--maroon) !important;
-          border: 2px solid var(--maroon);
-        }
-
-        .sd-sec {
-          margin-top: 34px;
-        }
-
-        .sd-sec h3 {
-          font-size: 22px;
-          margin: 0;
-          color: var(--ink);
-          font-weight: 800;
-        }
-
-        .sd-sec > p {
-          color: var(--muted);
-          margin: 2px 0 14px;
-        }
-
-        .sd-tabs {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
-          margin-bottom: 16px;
-        }
-
-        .sd-tabs button {
-          font: inherit;
-          font-weight: 700;
-          background: var(--panel);
-          color: var(--ink);
-          border: 1px solid var(--line);
-          padding: 7px 16px;
-          border-radius: 99px;
-          cursor: pointer;
-          box-shadow: none;
-        }
-
-        .sd-tabs button:hover {
-          background: var(--panel2);
-          transform: none;
-        }
-
-        .sd-tabs button[aria-pressed="true"] {
-          background: var(--maroon);
-          color: var(--bg);
-          border-color: var(--maroon);
-        }
-
-        .sd-row {
-          display: grid;
-          grid-template-columns: 56px 1fr auto;
-          gap: 16px;
-          align-items: center;
-          background: var(--panel);
-          border: 1px solid var(--line);
-          border-radius: 18px;
-          padding: 16px 18px;
-          margin-bottom: 12px;
-        }
-
-        .sd-row.cur {
-          border: 2px solid var(--gold);
-        }
-
-        .sd-ic {
-          width: 56px;
-          height: 56px;
-          border-radius: 16px;
-          display: grid;
-          place-items: center;
-          font-size: 26px;
-          background: var(--goldbg);
-        }
-
-        .sd-row.lock .sd-ic {
-          background: var(--lockbg);
-        }
-
-        .sd-row h4 {
-          margin: 0 0 2px;
-          font-size: 17px;
-          line-height: 1.4;
-          color: var(--ink);
-          font-weight: 700;
-        }
-
-        .sd-row .m {
-          font-size: 14px;
-          color: var(--muted);
-        }
-
-        .sd-act {
-          text-align: right;
-          min-width: 150px;
-        }
-
-        .sd-act .sd-btn {
-          margin: 0;
-          padding: 10px 18px;
-          display: inline-block;
-        }
-
-        .sd-act .fee {
-          display: block;
-          font-size: 13px;
-          color: var(--muted);
-          margin-bottom: 4px;
-        }
-
-        .sd-tutor {
-          position: fixed;
-          right: 18px;
-          bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-          display: flex;
-          gap: 10px;
-          align-items: center;
-          background: var(--maroon);
-          color: var(--bg) !important;
-          padding: 10px 18px 10px 12px;
-          border-radius: 99px;
-          box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-          text-decoration: none;
-          z-index: 90;
-        }
-
-        .sd-tutor i {
-          width: 38px;
-          height: 38px;
-          border-radius: 50%;
-          background: var(--gold);
-          display: grid;
-          place-items: center;
-          font-style: normal;
-          font-size: 18px;
-        }
-
-        .sd-tutor b {
-          display: block;
-          line-height: 1.2;
-          font-size: 15px;
-        }
-
-        .sd-tutor span {
-          font-size: 13px;
-          opacity: 0.9;
-        }
-
-        @media (max-width: 820px) {
-          .sd-app {
-            grid-template-columns: 1fr;
-          }
-          .sd-aside {
-            flex-direction: row;
-            overflow-x: auto;
-            align-items: center;
-            padding: 10px;
-          }
-          .sd-brand,
-          .sd-me {
-            display: none;
-          }
-          .sd-nav {
-            display: flex;
-            flex-direction: row;
-            gap: 4px;
-          }
-          .sd-nav-item {
-            white-space: nowrap;
-            width: auto;
-          }
-          .sd-hero {
-            grid-template-columns: 1fr;
-          }
-          .sd-perks {
-            grid-template-columns: 1fr 1fr 1fr;
-          }
-          .sd-row {
-            grid-template-columns: 48px 1fr;
-          }
-          .sd-act {
-            grid-column: 1 / -1;
-            text-align: left;
-          }
-          .sd-ic {
-            width: 48px;
-            height: 48px;
-          }
-        }
-      `}</style>
-
-      <div className="sd-app">
-        {/* Sidebar matching exact HTML template */}
-        <aside className="sd-aside">
-          <div className="sd-brand si">පහ දිනන හපන්නු · 190+</div>
-
-          <div className="sd-me">
-            <div className="sd-av">{avatarLetter}</div>
-            <div style={{ minWidth: 0 }}>
-              <b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {currentMe.name}
-              </b>
-              <span>Grade {selectedGrade} Student</span>
+      <div className="pdh-dash-body">
+        {/* Desktop Sidebar + Mobile Narrow Rail */}
+        <aside className="pdh-sidebar">
+          {/* Desktop Brand Lockup */}
+          <div className="pdh-side-brand">
+            <div className="pdh-side-logo">
+              <img src={S.set?.logo || "/logo.jpg"} alt="Logo" />
             </div>
+            <span className="pdh-side-brand-name">
+              {isSi ? "පහ දිනන හපන්නු" : "Paha Dinana Hapannu"}
+            </span>
           </div>
 
-          <nav className="sd-nav">
-            <button
-              type="button"
-              className={`sd-nav-item ${activeTab === "all_packages" && !open ? "on" : ""}`}
-              onClick={() => { setOpen(null); setActiveTab("all_packages"); }}
-            >
-              <span>Monthly classes</span>
-              <em>{gradeFolders.length}</em>
-            </button>
-            <button
-              type="button"
-              className={`sd-nav-item ${activeTab === "my_packages" && !open ? "on" : ""}`}
-              onClick={() => { setOpen(null); setActiveTab("my_packages"); }}
-            >
-              <span>My unlocked months</span>
-              {myUnlockedFolders.length > 0 && <em>{myUnlockedFolders.length}</em>}
-            </button>
-            <button
-              type="button"
-              className={`sd-nav-item ${activeTab === "overview" && !open ? "on" : ""}`}
-              onClick={() => { setOpen(null); setActiveTab("overview"); }}
-            >
-              <span>Progress &amp; analysis</span>
-            </button>
-            <button
-              type="button"
-              className={`sd-nav-item ${activeTab === "timer" && !open ? "on" : ""}`}
-              onClick={() => { setOpen(null); setActiveTab("timer"); }}
-            >
-              <span>Speed timer</span>
-            </button>
-            <button
-              type="button"
-              className={`sd-nav-item ${activeTab === "my_slips" && !open ? "on" : ""}`}
-              onClick={() => { setOpen(null); setActiveTab("my_slips"); }}
-            >
-              <span>Payment slips</span>
-            </button>
+          <div className="pdh-side-section-label">
+            {isSi ? "මගේ මාස (MY MONTHS)" : "MY MONTHS"}
+          </div>
 
-            <button
-              type="button"
-              className="sd-nav-item"
-              onClick={() => {
-                login(null);
-                router.replace("/login");
-              }}
-              style={{
-                marginTop: "auto",
-                color: "#dc2626",
-                border: "1px solid rgba(220, 38, 38, 0.25)",
-                background: "rgba(220, 38, 38, 0.06)"
-              }}
-            >
-              <span>🚪 {isSi ? "පිටවන්න (Logout)" : "Logout"}</span>
-            </button>
-          </nav>
-        </aside>
-
-        {/* Main Content Workspace */}
-        <main className="sd-main">
-          {/* ================================================================ */}
-          {/* VIEW A: INSIDE AN UNLOCKED MONTHLY CLASSROOM                     */}
-          {/* ================================================================ */}
-          {open ? (
-            (() => {
-              const f = S.folders.find(x => x.id === open);
-              const isMonthUnlocked = f && st(f.id) === "approved";
-
-              if (!f || !isMonthUnlocked) {
-                return (
-                  <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: "22px", padding: "36px", textAlign: "center" }}>
-                    <div style={{ fontSize: "40px", marginBottom: "10px" }}>🔒</div>
-                    <h2 className="si" style={{ margin: "0 0 8px" }}>මෙම මාසයේ පන්තිය විවෘත කර නොමැත</h2>
-                    <p style={{ color: "var(--muted)", maxWidth: "460px", margin: "0 auto 18px" }}>
-                      Pay {formatRs(f?.price || (Number(f?.grade) === 3 ? 800 : 1000))} to unlock all Zoom live classes, recorded videos and PDF papers for this month.
-                    </p>
-                    <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-                      {f && (
-                        <button type="button" className="sd-btn" onClick={() => { setOpen(null); setPay(f); }}>
-                          Pay &amp; unlock ({formatRs(f.price || (Number(f.grade) === 3 ? 800 : 1000))})
-                        </button>
-                      )}
-                      <button type="button" className="sd-btn alt" onClick={() => setOpen(null)}>
-                        ← Back to monthly classes
-                      </button>
-                    </div>
-                  </div>
-                );
-              }
-
-              const rawItems = S.items.filter(i => i.fid === open);
-              const zoomCount = rawItems.filter(i => i.type === "zoom").length;
-              const videoCount = rawItems.filter(i => i.type === "video" || getYoutubeEmbedUrl(i.url)).length;
-              const pdfCount = rawItems.filter(i => i.type === "pdf").length;
-
-              const its = rawItems.filter(i => {
-                const matchSub =
-                  activeSubjectFilter === "all" ||
-                  i.subject?.includes(activeSubjectFilter) ||
-                  i.title?.includes(activeSubjectFilter);
-                const isVid = i.type === "video" || Boolean(getYoutubeEmbedUrl(i.url));
-                const matchType =
-                  activeTypeFilter === "all" ||
-                  (activeTypeFilter === "zoom" && i.type === "zoom") ||
-                  (activeTypeFilter === "video" && isVid && i.type !== "zoom") ||
-                  (activeTypeFilter === "pdf" && i.type === "pdf");
-                return matchSub && matchType;
-              });
+          <nav className="pdh-month-list" aria-label="Monthly classes">
+            {gradeFolders.map((f) => {
+              const st = getPayStatus(f.id);
+              const unlocked = st === "approved";
+              const isActive = activeFolder?.id === f.id;
+              const statusLabel =
+                st === "approved"
+                  ? "Paid"
+                  : st === "pending"
+                  ? "Pending"
+                  : "Pay to unlock";
 
               return (
-                <>
-                  <div className="sd-crumb-bar">
-                    <div className="sd-crumb">
-                      Grade {f.grade} / Monthly classes / <span className="si">{f.month}</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="sd-btn alt"
-                      style={{ margin: 0, padding: "7px 14px", fontSize: "14px" }}
-                      onClick={() => setOpen(null)}
-                    >
-                      ← Back to monthly classes
-                    </button>
-                  </div>
-
-                  <h1 className="sd-h1 si">{f.name}</h1>
-
-                  {/* Zoom Live Class Hero Card inside the Month */}
-                  <section className="sd-hero" style={{ marginBottom: "28px" }}>
-                    <div className="l">
-                      <span className="sd-tag t-now">🔴 ZOOM LIVE CLASS</span>
-                      <span className="sd-tag t-ok">✓ Paid &amp; unlocked</span>
-                      <h2 className="si">{f.month} - සජීවී Zoom පන්ති සම්බන්ධතාවය</h2>
-                      <p className="si">
-                        කාලසටහන: {f.zoomSchedule || "සෑම සෙනසුරාදා සහ ඉරිදාම ප.ව. 7.00 - 9.00 (Zoom Live)"}
-                      </p>
-                      <div className="sd-perks">
-                        <div className="sd-perk">
-                          <b>{zoomCount + (f.zoomUrl ? 1 : 0)}</b>
-                          <span>Zoom live links</span>
-                        </div>
-                        <div className="sd-perk">
-                          <b>{videoCount}</b>
-                          <span>Recorded videos</span>
-                        </div>
-                        <div className="sd-perk">
-                          <b>{pdfCount}</b>
-                          <span>PDF papers &amp; marking</span>
-                        </div>
-                      </div>
-                      <div className="sd-subj si">විෂයන්: {f.subjects}</div>
-                    </div>
-                    <div className="r">
-                      <small>Live Zoom Classroom</small>
-                      <div className="sd-price" style={{ fontSize: "30px" }}>Zoom Live</div>
-                      <small className="si">{f.month}</small>
-                      {f.zoomUrl ? (
-                        <a
-                          className="sd-btn"
-                          href={f.zoomUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => recordZoomAttendance(f.id, "1 වන සතිය")}
-                        >
-                          Join Zoom Live Class ↗
-                        </a>
-                      ) : (
-                        <span style={{ fontSize: "13px", opacity: 0.85 }}>Link activates at class time</span>
-                      )}
-                    </div>
-                  </section>
-
-                  {/* 4-WEEK ZOOM LIVE SCHEDULE & AUTO ATTENDANCE TRACKER */}
-                  {(() => {
-                    const attRec = S.attendance?.[`${f.id}__${currentMe.id}`] || { sessions: {}, weekDates: {} };
-                    const weeksArr = ["1 වන සතිය", "2 වන සතිය", "3 වන සතිය", "4 වන සතිය"];
-                    return (
-                      <section className="sd-sec" style={{ marginBottom: "20px" }}>
-                        <h3>🔴 සති 4 සජීවී Zoom පන්ති සහ ඔබගේ පැමිණීම (4-Week Zoom &amp; Attendance)</h3>
-                        <p>Zoom සබැඳිය හරහා පන්තියට සම්බන්ධ වූ විගස එම දිනයට ඔබගේ පැමිණීම ස්වයංක්‍රීයව සලකුණු වේ.</p>
-
-                        <div
-                          style={{
-                            display: "grid",
-                            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-                            gap: "12px",
-                            marginTop: "12px"
-                          }}
-                        >
-                          {weeksArr.map((wLabel, wIdx) => {
-                            const itemZoom = rawItems.find(x => x.type === "zoom" && x.week === wLabel);
-                            const wkUrl = f.zoomWeeks?.[wLabel]?.trim() || itemZoom?.url || f.zoomUrl;
-                            const attVal = attRec.sessions?.[wLabel];
-                            const isPresent = attVal === true || attVal === "present";
-                            const isAbsent = attVal === "absent";
-                            const attDate = attRec.weekDates?.[wLabel];
-
-                            return (
-                              <div
-                                key={wLabel}
-                                style={{
-                                  background: "var(--panel)",
-                                  border: isPresent ? "2px solid var(--green)" : "1px solid var(--line)",
-                                  borderRadius: "16px",
-                                  padding: "14px 16px",
-                                  display: "flex",
-                                  flexDirection: "column",
-                                  justifyContent: "space-between",
-                                  gap: "10px"
-                                }}
-                              >
-                                <div>
-                                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", marginBottom: "6px" }}>
-                                    <span className="sd-tag t-now si" style={{ margin: 0 }}>{wLabel}</span>
-                                    {isPresent ? (
-                                      <span className="sd-tag t-ok" style={{ margin: 0 }}>✅ පැමිණ ඇත</span>
-                                    ) : isAbsent ? (
-                                      <span className="sd-tag" style={{ margin: 0, background: "rgba(239,68,68,0.16)", color: "#ef4444" }}>✕ පැමිණ නැත</span>
-                                    ) : (
-                                      <span className="sd-tag" style={{ margin: 0, background: "var(--panel2)", color: "var(--muted)" }}>⏳ Live</span>
-                                    )}
-                                  </div>
-                                  <div style={{ fontSize: "13px", color: "var(--muted)" }}>
-                                    {attDate
-                                      ? `📅 දිනය: ${attDate}`
-                                      : itemZoom?.schedule || f.zoomSchedule || `Week ${wIdx + 1} Zoom Session`}
-                                  </div>
-                                </div>
-
-                                {wkUrl ? (
-                                  <a
-                                    href={wkUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="sd-btn"
-                                    style={{ textAlign: "center", fontSize: "13px", padding: "8px 12px" }}
-                                    onClick={() => recordZoomAttendance(f.id, wLabel)}
-                                  >
-                                    🔴 Join {wLabel} Zoom ↗
-                                  </a>
-                                ) : (
-                                  <span style={{ fontSize: "12.5px", color: "var(--muted)" }}>Zoom link soon</span>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </section>
-                    );
-                  })()}
-
-                  {/* Materials Filter Tabs */}
-                  <section className="sd-sec">
-                    <h3>Class lessons, videos &amp; PDF papers</h3>
-                    <p>All Zoom links, recorded video discussions, and printable PDF papers for this month.</p>
-
-                    <div className="sd-tabs">
-                      <button
-                        type="button"
-                        aria-pressed={activeTypeFilter === "all"}
-                        onClick={() => setActiveTypeFilter("all")}
-                      >
-                        All materials ({rawItems.length})
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={activeTypeFilter === "zoom"}
-                        onClick={() => setActiveTypeFilter("zoom")}
-                      >
-                        Zoom live ({zoomCount})
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={activeTypeFilter === "video"}
-                        onClick={() => setActiveTypeFilter("video")}
-                      >
-                        Recorded videos ({videoCount})
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={activeTypeFilter === "pdf"}
-                        onClick={() => setActiveTypeFilter("pdf")}
-                      >
-                        PDF papers ({pdfCount})
-                      </button>
-                    </div>
-
-                    {its.length ? (
-                      <div>
-                        {its.map(i => {
-                          const isZoom = i.type === "zoom";
-                          const isYt = !isZoom && Boolean(getYoutubeEmbedUrl(i.url));
-
-                          return (
-                            <article
-                              key={i.id}
-                              className={`sd-row ${isZoom ? "cur" : ""}`}
-                              style={{
-                                gridTemplateColumns: isYt ? "1fr" : "56px 1fr auto"
-                              }}
-                            >
-                              {!isYt && (
-                                <div className="sd-ic">
-                                  {isZoom ? "🔴" : i.type === "video" ? "🎥" : "📄"}
-                                </div>
-                              )}
-
-                              <div>
-                                {i.week && (
-                                  <span className="sd-tag t-now si" style={{ marginBottom: "4px" }}>
-                                    {i.week}
-                                  </span>
-                                )}
-                                <span className="sd-tag t-ok si" style={{ marginBottom: "4px" }}>
-                                  {i.subject || "සියලු විෂයයන්"}
-                                </span>
-                                <h4 className="si" style={{ fontSize: isYt ? "19px" : "17px", marginBottom: isYt ? "12px" : "2px" }}>
-                                  {i.title}
-                                </h4>
-                                {!isYt && (
-                                  <div className="m">
-                                    {isZoom
-                                      ? (i.schedule || "Click to join Zoom live session")
-                                      : "Printable PDF question paper & marking scheme"}
-                                  </div>
-                                )}
-
-                                {isYt && (
-                                  <div style={{ marginTop: "10px" }}>
-                                    <VideoPlayer url={i.url} title={i.title} />
-                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "10px", flexWrap: "wrap", gap: "8px" }}>
-                                      <span className="m si">
-                                        💡 වීඩියෝව නැරඹීමට පෙර PDF ප්‍රශ්න පත්‍රය තනිව විසඳා සිටීමෙන් ඔබේ වේගය දෙගුණ වේ.
-                                      </span>
-                                      <button
-                                        type="button"
-                                        className="sd-btn alt"
-                                        style={{ margin: 0, padding: "7px 14px", fontSize: "13.5px" }}
-                                        onClick={() => setTheaterVideo(i)}
-                                      >
-                                        ⛶ Theater Full View
-                                      </button>
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-
-                              {!isYt && (
-                                <div className="sd-act" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px" }}>
-                                  <span className="fee">
-                                    {isZoom ? "Zoom Live" : "PDF Document"}
-                                  </span>
-
-                                  {isZoom ? (
-                                    <a
-                                      className="sd-btn"
-                                      href={i.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      onClick={() => recordZoomAttendance(f.id, i.week || "1 වන සතිය")}
-                                    >
-                                      Join Zoom ↗
-                                    </a>
-                                  ) : (
-                                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
-                                      <button
-                                        type="button"
-                                        className="sd-btn alt"
-                                        style={{ padding: "8px 14px", fontSize: "13px" }}
-                                        onClick={() => setViewPdfItem(i)}
-                                      >
-                                        👁️ බලන්න (View)
-                                      </button>
-                                      <a
-                                        className="sd-btn"
-                                        style={{ padding: "8px 14px", fontSize: "13px" }}
-                                        href={i.url}
-                                        download={i.fileName || `${i.title || "lesson"}.pdf`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                      >
-                                        ⬇️ Download
-                                      </a>
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                            </article>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: "18px", padding: "32px", textAlign: "center", color: "var(--muted)" }}>
-                        No materials found for this filter yet.
-                      </div>
-                    )}
-                  </section>
-                </>
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setSelectedFolderId(f.id)}
+                  className={`pdh-month-item ${isActive ? "active" : ""} ${
+                    !unlocked && !isActive ? "locked" : ""
+                  }`}
+                >
+                  <span className="pdh-month-icon">
+                    <LockIcon unlocked={unlocked} />
+                  </span>
+                  <span className="pdh-month-text-desktop">
+                    <span className="pdh-month-name">{f.month}</span>
+                    <span className="pdh-month-status">{statusLabel}</span>
+                  </span>
+                  <span className="pdh-month-text-mobile">
+                    {getShortMonthLabel(f.month, isSi)}
+                  </span>
+                </button>
               );
-            })()
+            })}
+          </nav>
+
+          {/* Desktop Bottom Sidebar Links */}
+          <div className="pdh-side-footer">
+            <button
+              type="button"
+              className="pdh-side-link"
+              onClick={() => setShowProfileModal(true)}
+            >
+              {isSi ? "මගේ ගිණුම (My Profile)" : "My Profile"}
+            </button>
+            <Link href="/ai-tutor" className="pdh-side-link">
+              {isSi ? "190+ AI සහයක" : "AI Tutor"}
+            </Link>
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="pdh-side-link"
+            >
+              {isSi ? "උදව් (Help)" : "Help"}
+            </a>
+          </div>
+        </aside>
+
+        {/* Main White Content Area */}
+        <main className="pdh-main">
+          {/* Desktop Top Header Row */}
+          <div className="pdh-desktop-header">
+            <div>
+              <h1 className="pdh-page-title">
+                {isSi
+                  ? `190+ පේපර් පන්තිය – ${selectedGrade} ශ්‍රේණිය`
+                  : `190+ Paper Class – Grade ${selectedGrade}`}
+              </h1>
+              <div className="pdh-page-sub">
+                {activeFolder ? `${activeFolder.month} · ${statusBadgeText}` : ""}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="pdh-student-pill"
+              onClick={() => setShowProfileModal(true)}
+            >
+              <span className="pdh-student-avatar">{studentInitial}</span>
+              <span className="pdh-student-name">{currentMe.name}</span>
+            </button>
+          </div>
+
+          {!activeFolder ? (
+            <div className="pdh-empty-box">
+              {isSi
+                ? `${selectedGrade} ශ්‍රේණිය සඳහා දැනට පන්ති නොමැත.`
+                : `No classes available yet for Grade ${selectedGrade}.`}
+            </div>
           ) : (
             <>
-              {/* Top Crumb (Automatically Personalized to Student's Grade without Grade Dropdown) */}
-              <div className="sd-crumb">
-                Grade {selectedGrade} /{" "}
-                {activeTab === "all_packages" && "Monthly classes"}
-                {activeTab === "my_packages" && "My unlocked months"}
-                {activeTab === "overview" && "Progress & analysis"}
-                {activeTab === "timer" && "Speed timer"}
-                {activeTab === "my_slips" && "Payment slips"}
-              </div>
-
-              <h1 className="sd-h1">Welcome, {currentMe.name}! 👋</h1>
-
-              {/* ============================================================ */}
-              {/* TAB 1: MONTHLY CLASSES (EXACT REQUESTED DESIGN)              */}
-              {/* ============================================================ */}
-              {activeTab === "all_packages" && (
-                <>
-                  {/* CURRENT MONTH HERO SECTION */}
-                  {currentMonthFolder && (
-                    <section className="sd-hero">
-                      <div className="l">
-                        <span className="sd-tag t-now si">මෙම මාසයේ පන්තිය</span>
-                        {heroUnlocked ? (
-                          <span className="sd-tag t-ok">✓ Paid &amp; unlocked</span>
-                        ) : heroPending ? (
-                          <span className="sd-tag t-now">⏳ Receipt pending review</span>
-                        ) : (
-                          <span className="sd-tag t-lock">🔒 Locked · Pay to unlock</span>
-                        )}
-
-                        <h2 className="si">{currentMonthFolder.name}</h2>
-                        <p className="si">
-                          {currentMonthFolder.desc ||
-                            `${currentMonthFolder.month} මාසයට අදාළ සියලුම සජීවී Zoom පන්ති, PDF ප්‍රශ්න පත්‍ර සහ වීඩියෝ පාඩම් මෙහි ඇතුළත් වේ.`}
-                        </p>
-
-                        <div className="sd-perks">
-                          <div className="sd-perk">
-                            <b>{heroCounts.zCount}</b>
-                            <span>Zoom live classes</span>
-                          </div>
-                          <div className="sd-perk">
-                            <b>{heroCounts.vCount}</b>
-                            <span>Recorded videos</span>
-                          </div>
-                          <div className="sd-perk">
-                            <b>{heroCounts.pCount}</b>
-                            <span>PDF papers &amp; marking</span>
-                          </div>
-                        </div>
-
-                        <div className="sd-subj si">
-                          විෂයන්: {currentMonthFolder.subjects || "පරිසරය, මව්බස, ගණිතය, දෙමළ, ඉංග්‍රීසි"}
-                        </div>
-                      </div>
-
-                      <div className="r">
-                        <small>Monthly class fee</small>
-                        <div className="sd-price">{formatRs(currentMonthFolder.price || (Number(currentMonthFolder.grade) === 3 ? 800 : 1000))}</div>
-                        <small>
-                          {heroUnlocked
-                            ? "Already paid ✓"
-                            : heroPending
-                            ? "Awaiting approval ⏳"
-                            : "Unlocks entire month"}
-                        </small>
-                        {heroUnlocked ? (
-                          <button
-                            type="button"
-                            className="sd-btn"
-                            onClick={() => handleEnterMonth(currentMonthFolder)}
-                          >
-                            Enter this month’s class
-                          </button>
-                        ) : heroPending ? (
-                          <button
-                            type="button"
-                            className="sd-btn"
-                            style={{ opacity: 0.85 }}
-                            onClick={() => handleEnterMonth(currentMonthFolder)}
-                          >
-                            Pending approval...
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="sd-btn"
-                            onClick={() => setPay(currentMonthFolder)}
-                          >
-                            Pay &amp; unlock month
-                          </button>
-                        )}
-                      </div>
-                    </section>
-                  )}
-
-                  {/* MONTH-BY-MONTH LIST SECTION */}
-                  <section className="sd-sec">
-                    <h3>Month-by-month classes</h3>
-                    <p>Pay the monthly fee (Grade 3: Rs. 800 | Grades 4 &amp; 5: Rs. 1,000) for any month to open its Zoom classes, videos and PDF papers.</p>
-
-                    <div className="sd-tabs" id="tabs">
-                      <button
-                        type="button"
-                        aria-pressed={monthFilter === "all"}
-                        onClick={() => setMonthFilter("all")}
-                      >
-                        All months ({gradeFolders.length})
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={monthFilter === "current"}
-                        onClick={() => setMonthFilter("current")}
-                      >
-                        Current month
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={monthFilter === "previous"}
-                        onClick={() => setMonthFilter("previous")}
-                      >
-                        Previous months
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={monthFilter === "unlocked"}
-                        onClick={() => setMonthFilter("unlocked")}
-                      >
-                        Unlocked
-                      </button>
-                    </div>
-
-                    <div id="list">
-                      {displayedMonths.length ? (
-                        displayedMonths.map(f => {
-                          const s = st(f.id);
-                          const isUnlocked = s === "approved";
-                          const isPending = s === "pending";
-                          const counts = getCountsForFolder(f);
-
-                          return (
-                            <article
-                              key={f.id}
-                              className={`sd-row ${f.isCurrentMonth ? "cur" : ""} ${!isUnlocked ? "lock" : ""}`}
-                            >
-                              <div className="sd-ic">
-                                {f.isCurrentMonth ? "🔥" : isUnlocked ? "✓" : "🔒"}
-                              </div>
-
-                              <div>
-                                {f.isCurrentMonth ? (
-                                  <span className="sd-tag t-now si" style={{ marginBottom: "4px" }}>
-                                    {f.month} · Current month
-                                  </span>
-                                ) : (
-                                  <span className="sd-tag t-lock si" style={{ marginBottom: "4px" }}>
-                                    {f.month} · Previous month
-                                  </span>
-                                )}
-
-                                {isUnlocked ? (
-                                  <span className="sd-tag t-ok" style={{ marginBottom: "4px" }}>
-                                    ✓ Unlocked
-                                  </span>
-                                ) : isPending ? (
-                                  <span className="sd-tag t-now" style={{ marginBottom: "4px" }}>
-                                    ⏳ Pending review
-                                  </span>
-                                ) : (
-                                  <span className="sd-tag t-lock" style={{ marginBottom: "4px" }}>
-                                    Locked
-                                  </span>
-                                )}
-
-                                <h4 className="si">{f.name || `${f.month} මාසයේ පන්තිය`}</h4>
-
-                                <div className="m">
-                                  {isUnlocked || f.isCurrentMonth
-                                    ? `${counts.zCount} Zoom live · ${counts.vCount} videos · ${counts.pCount} PDFs`
-                                    : "Pay to unlock all lessons and papers"}
-                                </div>
-                              </div>
-
-                              <div className="sd-act">
-                                {isUnlocked ? (
-                                  <>
-                                    <span className="fee">{formatRs(f.price || (Number(f.grade) === 3 ? 800 : 1000))} · paid</span>
-                                    <button
-                                      type="button"
-                                      className="sd-btn"
-                                      onClick={() => handleEnterMonth(f)}
-                                    >
-                                      Enter class
-                                    </button>
-                                  </>
-                                ) : isPending ? (
-                                  <>
-                                    <span className="fee">{formatRs(f.price || (Number(f.grade) === 3 ? 800 : 1000))} · slip sent</span>
-                                    <button
-                                      type="button"
-                                      className="sd-btn alt"
-                                      onClick={() => handleEnterMonth(f)}
-                                    >
-                                      Pending...
-                                    </button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <span className="fee">{formatRs(f.price || (Number(f.grade) === 3 ? 800 : 1000))}</span>
-                                    <button
-                                      type="button"
-                                      className="sd-btn alt"
-                                      onClick={() => setPay(f)}
-                                    >
-                                      Pay &amp; unlock
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </article>
-                          );
-                        })
-                      ) : (
-                        <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: "18px", padding: "32px", textAlign: "center", color: "var(--muted)" }}>
-                          No months found in this filter.
-                        </div>
-                      )}
-                    </div>
-                  </section>
-                </>
-              )}
-
-              {/* ============================================================ */}
-              {/* TAB 2: MY UNLOCKED MONTHS                                    */}
-              {/* ============================================================ */}
-              {activeTab === "my_packages" && (
-                <section className="sd-sec" style={{ marginTop: 0 }}>
-                  <h3>My unlocked months ({myUnlockedFolders.length})</h3>
-                  <p>All monthly classes where your monthly fee has been paid and unlocked.</p>
-
-                  {myUnlockedFolders.length ? (
-                    <div>
-                      {myUnlockedFolders.map(f => {
-                        const counts = getCountsForFolder(f);
-                        return (
-                          <article key={f.id} className={`sd-row ${f.isCurrentMonth ? "cur" : ""}`}>
-                            <div className="sd-ic">{f.isCurrentMonth ? "🔥" : "✓"}</div>
-                            <div>
-                              <span className="sd-tag t-now si" style={{ marginBottom: "4px" }}>
-                                {f.month}
-                              </span>
-                              <span className="sd-tag t-ok" style={{ marginBottom: "4px" }}>
-                                ✓ Unlocked
-                              </span>
-                              <h4 className="si">{f.name}</h4>
-                              <div className="m">
-                                {counts.zCount} Zoom live · {counts.vCount} videos · {counts.pCount} PDFs
-                              </div>
-                            </div>
-                            <div className="sd-act">
-                              <span className="fee">{formatRs(f.price || (Number(f.grade) === 3 ? 800 : 1000))} · paid</span>
-                              <button
-                                type="button"
-                                className="sd-btn"
-                                onClick={() => handleEnterMonth(f)}
-                              >
-                                Enter class
-                              </button>
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: "18px", padding: "36px", textAlign: "center" }}>
-                      <div style={{ fontSize: "34px", marginBottom: "8px" }}>🔒</div>
-                      <h4 style={{ margin: "0 0 6px" }}>No unlocked months yet</h4>
-                      <p style={{ color: "var(--muted)", margin: "0 auto 16px", maxWidth: "420px" }}>
-                        Choose any month from the monthly classes list and upload your bank slip to unlock it.
-                      </p>
-                      <button
-                        type="button"
-                        className="sd-btn"
-                        onClick={() => setActiveTab("all_packages")}
-                      >
-                        Browse monthly classes
-                      </button>
-                    </div>
-                  )}
-                </section>
-              )}
-
-              {/* ============================================================ */}
-              {/* TAB 3: PROGRESS & ANALYSIS                                   */}
-              {/* ============================================================ */}
-              {activeTab === "overview" && (
-                <section className="sd-sec" style={{ marginTop: 0 }}>
-                  <h3>190+ Progress &amp; Exam Analysis</h3>
-                  <p>Your scholarship exam readiness, speed metrics, and 5-subject mastery.</p>
-
-                  <div className="sd-perks" style={{ marginBottom: "22px", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
-                    <div className="sd-perk" style={{ background: "var(--panel)", border: "2px solid var(--gold)" }}>
-                      <b style={{ fontSize: "28px", color: "var(--gold)" }}>192 / 200</b>
-                      <span>190+ Exam Readiness (96%)</span>
-                    </div>
-                    <div className="sd-perk" style={{ background: "var(--panel)", border: "1px solid var(--line)" }}>
-                      <b style={{ fontSize: "28px", color: "var(--green)" }}>2 / 2</b>
-                      <span>Daily Provincial Papers Goal</span>
-                    </div>
-                    <div className="sd-perk" style={{ background: "var(--panel)", border: "1px solid var(--line)" }}>
-                      <b style={{ fontSize: "28px", color: "var(--maroon)" }}>38 sec</b>
-                      <span>Avg Speed per Question (&lt;45s)</span>
-                    </div>
+              {/* Maroon Live Class Card */}
+              <section className="pdh-live-card">
+                <div className="pdh-live-left">
+                  <div className="pdh-live-cam-box" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7a1c24" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="23 7 16 12 23 17 23 7" />
+                      <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                    </svg>
                   </div>
+                  <div>
+                    <div className="pdh-live-kicker">
+                      LIVE CLASS · {activeFolder.month.toUpperCase()}
+                    </div>
+                    <div className="pdh-live-schedule">{zoomSchedule}</div>
+                    {activeFolder.description && (
+                      <div className="pdh-live-note">
+                        {activeFolder.description}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
-                  <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: "18px", padding: "22px" }}>
-                    <h4 style={{ margin: "0 0 14px", fontSize: "18px" }}>5-Subject Mastery Breakdown (NIE Syllabus)</h4>
-                    {[
-                      { name: "🌿 පරිසරය (තේමා 16 සම්පූර්ණ ආවරණය)", pct: 96 },
-                      { name: "✍️ මව්බස සිංහල (වියරණ, අක්ෂර වින්‍යාසය, රචනා)", pct: 94 },
-                      { name: "🔢 ශිෂ්‍යත්ව ගණිතය (කෙටි ක්‍රම, රටා, ඔරලෝසු)", pct: 98 },
-                      { name: "🗣️ දෙවන බස දෙමළ (1-19 සංවාද & වචන මාලාව)", pct: 90 },
-                      { name: "🔤 ඉංග්‍රීසි ABOE (පින්තූර විස්තර, Plurals, Opposites)", pct: 92 },
-                    ].map((s, idx) => (
-                      <div key={idx} style={{ marginBottom: "14px" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: "14px", marginBottom: "4px" }}>
-                          <span className="si">{s.name}</span>
-                          <span style={{ color: "var(--gold)" }}>{s.pct}%</span>
+                <button
+                  type="button"
+                  onClick={handleJoinLiveOrUnlock}
+                  className="pdh-live-cta"
+                >
+                  {isUnlocked
+                    ? zoomUrl
+                      ? isSi
+                        ? "Zoom පන්තියට එක්වන්න"
+                        : "Join Zoom Class"
+                      : isSi
+                      ? "විවෘතයි ✓"
+                      : "Unlocked ✓"
+                    : activeStatus === "pending"
+                    ? isSi
+                      ? "අනුමැතිය පොරොත්තු..."
+                      : "Pending Approval"
+                    : isSi
+                    ? `ගෙවා විවෘත කරන්න (රු. ${activeFolder.price || 1000})`
+                    : `Pay to Unlock (Rs. ${activeFolder.price || 1000})`}
+                </button>
+              </section>
+
+              {/* Videos Section */}
+              <section className="pdh-section">
+                <h2 className="pdh-section-title">
+                  {isSi ? "වීඩියෝ පාඩම් (Videos)" : "Videos"}
+                </h2>
+
+                {videoItems.length === 0 ? (
+                  <div className="pdh-empty-row">
+                    {isSi
+                      ? "මෙම මාසය සඳහා වීඩියෝ ඉක්මනින් එක් කෙරේ."
+                      : "Videos for this month will be added soon."}
+                  </div>
+                ) : (
+                  <div className="pdh-videos-grid">
+                    {videoItems.map((vid) => (
+                      <button
+                        key={vid.id}
+                        type="button"
+                        className="pdh-video-card"
+                        onClick={() => handleOpenVideo(vid)}
+                      >
+                        <div className="pdh-video-thumb">
+                          <span className="pdh-play-circle">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">
+                              <polygon points="6 3 20 12 6 21 6 3" />
+                            </svg>
+                          </span>
                         </div>
-                        <div style={{ height: "10px", background: "var(--panel2)", borderRadius: "99px", overflow: "hidden" }}>
-                          <div style={{ width: `${s.pct}%`, height: "100%", background: "var(--green)", borderRadius: "99px" }} />
+                        <div className="pdh-video-meta">
+                          <div className="pdh-video-title">{vid.title}</div>
+                          <div className="pdh-video-sub">
+                            {vid.schedule || vid.week || (isSi ? "වීඩියෝ පාඩම" : "Video Lesson")}
+                          </div>
                         </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* PDF Notes & Worksheets Section */}
+              <section className="pdh-section">
+                <h2 className="pdh-section-title">
+                  {isSi ? "PDF පේපර්ස් සහ සටහන් (PDF Notes)" : "PDF Notes & Worksheets"}
+                </h2>
+
+                {pdfItems.length === 0 ? (
+                  <div className="pdh-empty-row">
+                    {isSi
+                      ? "මෙම මාසය සඳහා PDF ගොනු ඉක්මනින් එක් කෙරේ."
+                      : "PDF notes for this month will be added soon."}
+                  </div>
+                ) : (
+                  <div className="pdh-pdf-list">
+                    {pdfItems.map((pdf) => (
+                      <div key={pdf.id} className="pdh-pdf-row">
+                        <div className="pdh-pdf-left">
+                          <span className="pdh-pdf-badge">PDF</span>
+                          <div>
+                            <div className="pdh-pdf-title">{pdf.title}</div>
+                            {(pdf.schedule || pdf.subject) && (
+                              <div className="pdh-pdf-sub">
+                                {pdf.subject ? `${pdf.subject}` : ""}
+                                {pdf.subject && pdf.schedule ? " · " : ""}
+                                {pdf.schedule || ""}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="pdh-pdf-btn"
+                          onClick={() => handleOpenPdf(pdf)}
+                        >
+                          <span className="pdh-btn-desktop-label">
+                            {isUnlocked
+                              ? isSi
+                                ? "Download"
+                                : "Download"
+                              : isSi
+                              ? "Unlock"
+                              : "Unlock"}
+                          </span>
+                          <span className="pdh-btn-mobile-label">
+                            {isUnlocked ? "Get" : "Pay"}
+                          </span>
+                        </button>
                       </div>
                     ))}
                   </div>
-                </section>
-              )}
-
-              {/* ============================================================ */}
-              {/* TAB 4: SPEED TIMER                                           */}
-              {/* ============================================================ */}
-              {activeTab === "timer" && (
-                <section className="sd-sec" style={{ marginTop: 0 }}>
-                  <h3>190+ Speed Practice Timer</h3>
-                  <p>Practice completing each question within 45 seconds to finish ahead of exam time.</p>
-
-                  <div style={{ background: "var(--panel)", border: "2px solid var(--gold)", borderRadius: "22px", padding: "36px 24px", textAlign: "center", maxWidth: "560px" }}>
-                    <span className="sd-tag t-now">⏱️ Exam Time Management</span>
-                    <div style={{ fontSize: "64px", fontWeight: 800, color: "var(--maroon)", margin: "12px 0", lineHeight: 1 }}>
-                      {formatTimer(timerSeconds)}
-                    </div>
-                    <div style={{ display: "flex", gap: "10px", justifyContent: "center", marginBottom: "20px" }}>
-                      <button
-                        type="button"
-                        className="sd-btn"
-                        style={{ margin: 0, padding: "11px 28px" }}
-                        onClick={() => setTimerRunning(!timerRunning)}
-                      >
-                        {timerRunning ? "⏸ Pause" : "▶ Start Timer"}
-                      </button>
-                      <button
-                        type="button"
-                        className="sd-btn alt"
-                        style={{ margin: 0, padding: "11px 22px" }}
-                        onClick={() => { setTimerRunning(false); setTimerSeconds(45 * 60); }}
-                      >
-                        ↺ Reset
-                      </button>
-                    </div>
-                    <div className="sd-tabs" style={{ justifyContent: "center", marginBottom: 0 }}>
-                      <button type="button" onClick={() => setTimerPreset(45)}>45 mins (Paper I)</button>
-                      <button type="button" onClick={() => setTimerPreset(75)}>75 mins (Paper II)</button>
-                      <button type="button" onClick={() => setTimerPreset(30)}>30 mins (Quick Drill)</button>
-                    </div>
-                  </div>
-                </section>
-              )}
-
-              {/* ============================================================ */}
-              {/* TAB 5: PAYMENT SLIPS                                         */}
-              {/* ============================================================ */}
-              {activeTab === "my_slips" && (
-                <section className="sd-sec" style={{ marginTop: 0 }}>
-                  <h3>Payment slips ({mySlips.length})</h3>
-                  <p>Track the status of your monthly bank deposit slips.</p>
-
-                  {mySlips.length ? (
-                    <div>
-                      {mySlips.map(p => {
-                        const f = S.folders.find(x => x.id === p.fid) || {};
-                        const isApp = p.status === "approved";
-                        const isPen = p.status === "pending";
-                        return (
-                          <article key={p.id} className={`sd-row ${isApp ? "cur" : "lock"}`}>
-                            <div className="sd-ic">{isApp ? "✓" : isPen ? "⏳" : "✕"}</div>
-                            <div>
-                              <span className="sd-tag t-now si" style={{ marginBottom: "4px" }}>
-                                {f.month || "Monthly Class"}
-                              </span>
-                              <span className={`sd-tag ${isApp ? "t-ok" : "t-lock"}`} style={{ marginBottom: "4px" }}>
-                                {isApp ? "✓ Approved" : isPen ? "⏳ Pending approval" : "Rejected"}
-                              </span>
-                              <h4 className="si">{f.name || "Monthly Class"}</h4>
-                              <div className="m">Submitted on {p.date}</div>
-                            </div>
-                            <div className="sd-act">
-                              <span className="fee">{formatRs(f.price || (Number(f.grade) === 3 ? 800 : 1000))}</span>
-                              {isApp && (
-                                <button
-                                  type="button"
-                                  className="sd-btn"
-                                  onClick={() => handleEnterMonth(f)}
-                                >
-                                  Enter class
-                                </button>
-                              )}
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: "18px", padding: "32px", textAlign: "center", color: "var(--muted)" }}>
-                      You have not submitted any payment slips yet.
-                    </div>
-                  )}
-                </section>
-              )}
+                )}
+              </section>
             </>
           )}
         </main>
       </div>
 
-      {/* ==================================================================== */}
-      {/* RS. 2,000 MONTHLY FEE PAYMENT MODAL                                  */}
-      {/* ==================================================================== */}
-      {pay && (
-        <div className="app-modal-overlay" onClick={() => setPay(null)}>
-          <div className="app-modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: "520px", background: "#fff", color: "#2a1418", border: "2px solid #b86e00" }}>
-            <div className="app-modal-head">
-              <div>
-                <span className="sd-tag t-now si" style={{ marginBottom: "4px" }}>
-                  {pay.month || `Grade ${pay.grade}`}
-                </span>
-                <h3 className="si" style={{ margin: 0, color: "#5a1424" }}>💳 {pay.name}</h3>
+      {/* Payment Slip Upload Modal */}
+      {payModalFolder && (
+        <div className="pdh-modal-backdrop" onClick={() => setPayModalFolder(null)}>
+          <div className="pdh-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="pdh-modal-head">
+              <h3>
+                {isSi
+                  ? `${payModalFolder.month} පන්තිය විවෘත කරන්න`
+                  : `Unlock ${payModalFolder.month}`}
+              </h3>
+              <button type="button" onClick={() => setPayModalFolder(null)}>✕</button>
+            </div>
+
+            <div className="pdh-bank-card">
+              <div className="pdh-bank-fee">
+                {isSi ? "මාසික ගාස්තුව:" : "Monthly Fee:"}{" "}
+                <strong>රු. {payModalFolder.price || 1000}</strong>
               </div>
-              <button
-                type="button"
-                className="app-modal-close"
-                onClick={() => setPay(null)}
-              >
-                ✕
+              <pre className="pdh-bank-text">{S.set?.bank}</pre>
+              <button type="button" className="pdh-copy-btn" onClick={copyBankInfo}>
+                {copiedBank
+                  ? isSi
+                    ? "පිටපත් විය ✓"
+                    : "Copied ✓"
+                  : isSi
+                  ? "බැංකු විස්තර පිටපත් කරන්න"
+                  : "Copy Bank Details"}
               </button>
             </div>
 
-            <div style={{ background: "#f6ecdd", padding: "14px 16px", borderRadius: "14px", marginBottom: "16px" }}>
-              <strong style={{ fontSize: "16px", display: "block", color: "#5a1424" }}>
-                Monthly class fee: {formatRs(pay.price || (Number(pay.grade) === 3 ? 800 : 1000))}
-              </strong>
-              <span className="si" style={{ fontSize: "13.5px", color: "#6b5358" }}>
-                රු. {pay.price || (Number(pay.grade) === 3 ? 800 : 1000)} ගෙවා රිසිට්පත උඩුගත කළ පසු මෙම මාසයේ සියලුම සජීවී Zoom පන්ති, වීඩියෝ සහ PDF ප්‍රශ්න පත්‍ර විවෘත වේ.
-              </span>
-            </div>
-
-            <div className="app-form">
-              <label className="app-label" style={{ color: "#2a1418", fontWeight: 700 }}>
-                <span>Bank account details (බැංකු ගිණුම් විස්තර):</span>
+            <div className="pdh-upload-area">
+              <label className="pdh-upload-label">
+                {isSi
+                  ? "ගෙවීම් රිසිට්පත (Slip Photo) තෝරන්න:"
+                  : "Upload Payment Slip Image:"}
               </label>
-              <div style={{ background: "#fbf6ee", border: "1px solid #e8d9c4", borderRadius: "12px", padding: "14px" }}>
-                <pre className="si" style={{ margin: 0, whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: "13.5px", color: "#2a1418", lineHeight: 1.5 }}>
-                  {S.set.bank}
-                </pre>
-                <button
-                  type="button"
-                  onClick={copyBankInfo}
-                  className="sd-btn alt"
-                  style={{ marginTop: "10px", padding: "6px 14px", fontSize: "13px" }}
-                >
-                  {copiedBank ? "✓ Copied" : "📋 Copy bank details"}
-                </button>
-              </div>
-
-              <label className="app-label" style={{ marginTop: "12px", color: "#2a1418", fontWeight: 700 }}>
-                <span>Upload bank receipt / slip image:</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="app-input"
-                  style={{ marginTop: "6px", background: "#fbf6ee", color: "#2a1418", borderColor: "#e8d9c4" }}
-                  onChange={onFileChange}
-                />
-              </label>
-
+              <input type="file" accept="image/*" onChange={onFileChange} />
               {filePreview && (
-                <div style={{ textAlign: "center", marginTop: "8px" }}>
-                  <img
-                    src={filePreview}
-                    alt="Slip preview"
-                    style={{ maxHeight: "150px", maxWidth: "100%", borderRadius: "8px", border: "1px solid #e8d9c4" }}
-                  />
-                </div>
+                <img src={filePreview} alt="Slip preview" className="pdh-slip-preview" />
               )}
-
-              <div style={{ display: "flex", gap: "10px", marginTop: "16px" }}>
-                <button
-                  type="button"
-                  onClick={send}
-                  className="sd-btn"
-                  style={{ flex: 1, margin: 0 }}
-                  disabled={!file}
-                >
-                  Submit receipt &amp; unlock
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPay(null)}
-                  className="sd-btn alt"
-                  style={{ margin: 0, padding: "12px 18px" }}
-                >
-                  Cancel
-                </button>
-              </div>
             </div>
+
+            <button type="button" className="pdh-modal-primary" onClick={submitPaymentSlip}>
+              {isSi ? "රිසිට්පත යවන්න" : "Submit Payment Slip"}
+            </button>
           </div>
         </div>
       )}
 
-      {/* THEATER VIDEO OVERLAY MODAL */}
+      {/* Video Player Modal */}
       {theaterVideo && (
-        <div
-          className="video-theater-overlay"
-          onClick={() => setTheaterVideo(null)}
-        >
-          <div
-            className="video-theater-card"
-            onClick={e => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
-              <div>
-                <span className="sd-tag t-now si" style={{ marginBottom: "6px" }}>
-                  🎥 {theaterVideo.subject || "Video Discussion"}
-                </span>
-                <h3 className="si" style={{ margin: 0, fontSize: "18px", color: "#fff" }}>
-                  {theaterVideo.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                className="sd-btn"
-                onClick={() => setTheaterVideo(null)}
-                style={{ margin: 0, padding: "6px 14px", fontSize: "13px" }}
-              >
-                ✕ Close
-              </button>
+        <div className="pdh-modal-backdrop" onClick={() => setTheaterVideo(null)}>
+          <div className="pdh-modal pdh-modal-wide" onClick={(e) => e.stopPropagation()}>
+            <div className="pdh-modal-head">
+              <h3>{theaterVideo.title}</h3>
+              <button type="button" onClick={() => setTheaterVideo(null)}>✕</button>
             </div>
-
             <VideoPlayer url={theaterVideo.url} title={theaterVideo.title} />
           </div>
         </div>
       )}
 
-      {/* IN-APP PDF / DOCUMENT VIEWER & DOWNLOAD MODAL */}
+      {/* PDF Viewer & Download Modal */}
       {viewPdfItem && (
-        <div
-          className="app-modal-overlay"
-          onClick={() => setViewPdfItem(null)}
-        >
-          <div
-            className="app-modal-card"
-            onClick={e => e.stopPropagation()}
-            style={{
-              maxWidth: "900px",
-              width: "95%",
-              background: "var(--panel)",
-              color: "var(--ink)",
-              border: "2px solid var(--gold)",
-              padding: "20px"
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "14px" }}>
-              <div>
-                <span className="sd-tag t-ok si" style={{ marginBottom: "4px" }}>
-                  📄 {viewPdfItem.week || ""} · {viewPdfItem.subject || "PDF Document"}
-                </span>
-                <h3 className="si" style={{ margin: 0, fontSize: "18px" }}>
-                  {viewPdfItem.title}
-                </h3>
-              </div>
-
+        <div className="pdh-modal-backdrop" onClick={() => setViewPdfItem(null)}>
+          <div className="pdh-modal pdh-modal-wide" onClick={(e) => e.stopPropagation()}>
+            <div className="pdh-modal-head">
+              <h3>{viewPdfItem.title}</h3>
               <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                 <a
                   href={viewPdfItem.url}
-                  download={viewPdfItem.fileName || `${viewPdfItem.title || "lesson"}.pdf`}
+                  download
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="sd-btn"
-                  style={{ margin: 0, padding: "8px 16px", fontSize: "13.5px" }}
+                  className="pdh-pdf-btn"
+                  style={{ textDecoration: "none", padding: "7px 14px", fontSize: "0.82rem" }}
                 >
-                  ⬇️ Download PDF
+                  {isSi ? "Download PDF" : "Download PDF"}
                 </a>
-                <button
-                  type="button"
-                  className="sd-btn alt"
-                  onClick={() => setViewPdfItem(null)}
-                  style={{ margin: 0, padding: "8px 14px", fontSize: "13.5px" }}
-                >
-                  ✕ Close
-                </button>
+                <button type="button" onClick={() => setViewPdfItem(null)}>✕</button>
               </div>
             </div>
-
-            {viewPdfItem.url?.startsWith("data:image/") ? (
-              <div style={{ textAlign: "center", maxHeight: "72vh", overflow: "auto", background: "#fff", borderRadius: "12px", padding: "10px" }}>
-                <img
-                  src={viewPdfItem.url}
-                  alt={viewPdfItem.title}
-                  style={{ maxWidth: "100%", borderRadius: "8px" }}
-                />
-              </div>
-            ) : (
-              <iframe
-                src={
-                  viewPdfItem.url?.includes("drive.google.com")
-                    ? viewPdfItem.url.replace(/\/view(\?.*)?$/, "/preview")
-                    : viewPdfItem.url
-                }
-                title={viewPdfItem.title}
-                style={{
-                  width: "100%",
-                  height: "70vh",
-                  border: "1px solid var(--line)",
-                  borderRadius: "12px",
-                  background: "#ffffff"
-                }}
-              />
-            )}
+            <iframe
+              src={viewPdfItem.url}
+              title={viewPdfItem.title}
+              style={{
+                width: "100%",
+                height: "70vh",
+                border: "1px solid #eedadf",
+                borderRadius: "12px",
+              }}
+            />
           </div>
         </div>
       )}
+
+      {/* Profile / Grade Switcher / Logout Modal */}
+      {showProfileModal && (
+        <div className="pdh-modal-backdrop" onClick={() => setShowProfileModal(false)}>
+          <div className="pdh-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="pdh-modal-head">
+              <h3>{isSi ? "මගේ ගිණුම (My Profile)" : "My Profile"}</h3>
+              <button type="button" onClick={() => setShowProfileModal(false)}>✕</button>
+            </div>
+
+            <div className="pdh-profile-summary">
+              <div className="pdh-profile-avatar-lg">{studentInitial}</div>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: "1.05rem", color: "#1e1b1c" }}>
+                  {currentMe.name}
+                </div>
+                <div style={{ fontSize: "0.86rem", color: "#6e6568" }}>
+                  {currentMe.phone}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: "16px" }}>
+              <div style={{ fontSize: "0.84rem", fontWeight: 700, color: "#4b4245", marginBottom: "8px" }}>
+                {isSi ? "ශ්‍රේණිය මාරු කරන්න:" : "Switch Grade:"}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px" }}>
+                {[5, 4, 3].map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => handleGradeChange(g)}
+                    className={`pdh-grade-btn ${Number(selectedGrade) === g ? "active" : ""}`}
+                  >
+                    {isSi ? `${g} ශ්‍රේණිය` : `Grade ${g}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <button type="button" className="pdh-outline-btn" onClick={toggleLang}>
+                🌐 {isSi ? "Switch to English" : "භාෂාව සිංහලට මාරු කරන්න"}
+              </button>
+              <button
+                type="button"
+                className="pdh-outline-btn"
+                onClick={() => {
+                  setShowProfileModal(false);
+                  window.dispatchEvent(new Event("pwa-open-install"));
+                }}
+              >
+                📲 {isSi ? "Phone App Install කරන්න" : "Install Phone App"}
+              </button>
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pdh-outline-btn"
+                style={{ textDecoration: "none", textAlign: "center" }}
+              >
+                💬 {isSi ? "WhatsApp උදව් (Need Help)" : "WhatsApp Support"}
+              </a>
+              <button type="button" className="pdh-modal-primary" onClick={handleLogout}>
+                {isSi ? "ඉවත් වන්න (Logout)" : "Logout"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style jsx>{`
+        .pdh-dash-shell {
+          min-height: 100vh;
+          background: #ffffff;
+          color: #1e1b1c;
+          font-family: "Figtree", "Noto Sans Sinhala", sans-serif;
+          display: flex;
+          flex-direction: column;
+        }
+        .pdh-mobile-topbar {
+          background: #7a1c24;
+          color: #ffffff;
+          padding: 14px 16px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+        }
+        .pdh-mobile-title {
+          font-size: 1.08rem;
+          font-weight: 800;
+        }
+        .pdh-mobile-sub {
+          font-size: 0.78rem;
+          color: rgba(255, 255, 255, 0.85);
+        }
+        .pdh-mobile-avatar {
+          width: 36px;
+          height: 36px;
+          border-radius: 9999px;
+          background: #ffffff;
+          color: #7a1c24;
+          border: none;
+          font-weight: 800;
+          font-size: 0.95rem;
+          cursor: pointer;
+        }
+        .pdh-dash-body {
+          flex: 1;
+          display: flex;
+          min-height: 0;
+        }
+        .pdh-sidebar {
+          width: 72px;
+          flex-shrink: 0;
+          background: #7a1c24;
+          color: #ffffff;
+          padding: 12px 6px;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .pdh-side-brand,
+        .pdh-side-section-label,
+        .pdh-side-footer {
+          display: none;
+        }
+        .pdh-month-list {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .pdh-month-item {
+          width: 100%;
+          border: 1px solid transparent;
+          background: transparent;
+          color: rgba(255, 255, 255, 0.92);
+          border-radius: 12px;
+          padding: 9px 4px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 4px;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .pdh-month-item.locked {
+          border: 1px dashed rgba(255, 255, 255, 0.35);
+        }
+        .pdh-month-item.active {
+          background: #ffffff;
+          color: #7a1c24;
+          font-weight: 800;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        .pdh-month-text-desktop {
+          display: none;
+        }
+        .pdh-month-text-mobile {
+          font-size: 0.76rem;
+          font-weight: 700;
+        }
+        .pdh-main {
+          flex: 1;
+          min-width: 0;
+          padding: 14px 14px 40px;
+          background: #ffffff;
+        }
+        .pdh-desktop-header {
+          display: none;
+        }
+        .pdh-live-card {
+          background: #7a1c24;
+          color: #ffffff;
+          border-radius: 18px;
+          padding: 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          margin-bottom: 22px;
+        }
+        .pdh-live-left {
+          display: flex;
+          align-items: flex-start;
+          gap: 12px;
+        }
+        .pdh-live-cam-box {
+          display: none;
+          width: 48px;
+          height: 48px;
+          border-radius: 14px;
+          background: #ffffff;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .pdh-live-kicker {
+          font-size: 0.7rem;
+          font-weight: 700;
+          letter-spacing: 0.04em;
+          color: rgba(255, 255, 255, 0.85);
+          margin-bottom: 4px;
+        }
+        .pdh-live-schedule {
+          font-size: 1.05rem;
+          font-weight: 800;
+          line-height: 1.25;
+        }
+        .pdh-live-note {
+          font-size: 0.8rem;
+          color: rgba(255, 255, 255, 0.88);
+          margin-top: 6px;
+          line-height: 1.45;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .pdh-live-cta {
+          background: #ffffff;
+          color: #7a1c24;
+          border: none;
+          border-radius: 9999px;
+          padding: 11px 18px;
+          font-weight: 800;
+          font-size: 0.88rem;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .pdh-section {
+          margin-bottom: 24px;
+        }
+        .pdh-section-title {
+          font-size: 1.05rem;
+          font-weight: 800;
+          color: #1e1b1c;
+          margin: 0 0 12px;
+        }
+        .pdh-videos-grid {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .pdh-video-card {
+          width: 100%;
+          text-align: left;
+          background: #ffffff;
+          border: 1px solid #eedadf;
+          border-radius: 14px;
+          padding: 10px 12px;
+          display: flex;
+          flex-direction: row;
+          align-items: center;
+          gap: 12px;
+          cursor: pointer;
+          transition: border-color 0.15s ease, transform 0.1s ease;
+        }
+        .pdh-video-card:hover {
+          border-color: #7a1c24;
+        }
+        .pdh-video-thumb {
+          width: 44px;
+          height: 44px;
+          border-radius: 12px;
+          background: #fbf2f3;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .pdh-play-circle {
+          width: 32px;
+          height: 32px;
+          border-radius: 9999px;
+          background: #7a1c24;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .pdh-video-title {
+          font-size: 0.9rem;
+          font-weight: 700;
+          color: #1e1b1c;
+          line-height: 1.3;
+        }
+        .pdh-video-sub {
+          font-size: 0.76rem;
+          color: #6e6568;
+          margin-top: 2px;
+        }
+        .pdh-pdf-list {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .pdh-pdf-row {
+          background: #ffffff;
+          border: 1px solid #eedadf;
+          border-radius: 14px;
+          padding: 10px 12px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+        }
+        .pdh-pdf-left {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          min-width: 0;
+        }
+        .pdh-pdf-badge {
+          background: #fbf2f3;
+          color: #7a1c24;
+          font-weight: 800;
+          font-size: 0.72rem;
+          padding: 9px 8px;
+          border-radius: 10px;
+          flex-shrink: 0;
+        }
+        .pdh-pdf-title {
+          font-size: 0.88rem;
+          font-weight: 700;
+          color: #1e1b1c;
+          line-height: 1.3;
+        }
+        .pdh-pdf-sub {
+          font-size: 0.75rem;
+          color: #6e6568;
+          margin-top: 2px;
+        }
+        .pdh-pdf-btn {
+          background: #7a1c24;
+          color: #ffffff;
+          border: none;
+          border-radius: 9999px;
+          padding: 8px 16px;
+          font-size: 0.8rem;
+          font-weight: 700;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+        .pdh-btn-desktop-label {
+          display: none;
+        }
+        .pdh-empty-box,
+        .pdh-empty-row {
+          padding: 18px;
+          border-radius: 14px;
+          border: 1px dashed #e5d2d6;
+          color: #6e6568;
+          font-size: 0.9rem;
+          text-align: center;
+        }
+
+        /* Modals */
+        .pdh-modal-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 1000;
+          background: rgba(15, 10, 12, 0.65);
+          backdrop-filter: blur(4px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 16px;
+        }
+        .pdh-modal {
+          background: #ffffff;
+          color: #1e1b1c;
+          border-radius: 20px;
+          width: 100%;
+          max-width: 440px;
+          padding: 20px;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+          max-height: 90vh;
+          overflow-y: auto;
+        }
+        .pdh-modal-wide {
+          max-width: 820px;
+        }
+        .pdh-modal-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 14px;
+          gap: 12px;
+        }
+        .pdh-modal-head h3 {
+          margin: 0;
+          font-size: 1.05rem;
+          font-weight: 800;
+          color: #7a1c24;
+        }
+        .pdh-modal-head button {
+          background: #fbf2f3;
+          color: #7a1c24;
+          border: none;
+          width: 30px;
+          height: 30px;
+          border-radius: 9999px;
+          font-weight: 800;
+          cursor: pointer;
+        }
+        .pdh-bank-card {
+          background: #fbf2f3;
+          border: 1px solid #eedadf;
+          border-radius: 14px;
+          padding: 14px;
+          margin-bottom: 14px;
+        }
+        .pdh-bank-fee {
+          font-size: 0.92rem;
+          margin-bottom: 8px;
+          color: #7a1c24;
+        }
+        .pdh-bank-text {
+          margin: 0 0 10px;
+          font-family: inherit;
+          font-size: 0.85rem;
+          white-space: pre-wrap;
+          color: #272224;
+        }
+        .pdh-copy-btn {
+          background: #ffffff;
+          color: #7a1c24;
+          border: 1px solid #7a1c24;
+          border-radius: 8px;
+          padding: 6px 12px;
+          font-size: 0.78rem;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .pdh-upload-area {
+          margin-bottom: 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .pdh-upload-label {
+          font-size: 0.85rem;
+          font-weight: 700;
+        }
+        .pdh-slip-preview {
+          max-height: 180px;
+          object-fit: contain;
+          border-radius: 10px;
+          border: 1px solid #eedadf;
+        }
+        .pdh-modal-primary {
+          width: 100%;
+          background: #7a1c24;
+          color: #ffffff;
+          border: none;
+          border-radius: 12px;
+          padding: 12px;
+          font-weight: 700;
+          font-size: 0.95rem;
+          cursor: pointer;
+        }
+        .pdh-profile-summary {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 12px;
+          background: #fbf2f3;
+          border-radius: 14px;
+          margin-bottom: 16px;
+        }
+        .pdh-profile-avatar-lg {
+          width: 44px;
+          height: 44px;
+          border-radius: 9999px;
+          background: #7a1c24;
+          color: #ffffff;
+          display: grid;
+          place-items: center;
+          font-weight: 800;
+          font-size: 1.1rem;
+        }
+        .pdh-grade-btn {
+          padding: 9px 8px;
+          border-radius: 10px;
+          border: 1.5px solid #e5d2d6;
+          background: #ffffff;
+          color: #4b4245;
+          font-weight: 700;
+          font-size: 0.82rem;
+          cursor: pointer;
+        }
+        .pdh-grade-btn.active {
+          border-color: #7a1c24;
+          background: #fbf2f3;
+          color: #7a1c24;
+        }
+        .pdh-outline-btn {
+          width: 100%;
+          background: #ffffff;
+          color: #7a1c24;
+          border: 1px solid #e5d2d6;
+          border-radius: 12px;
+          padding: 10px;
+          font-weight: 700;
+          font-size: 0.88rem;
+          cursor: pointer;
+        }
+
+        /* Desktop Styles (>= 768px) */
+        @media (min-width: 768px) {
+          .pdh-mobile-topbar {
+            display: none;
+          }
+          .pdh-sidebar {
+            width: 245px;
+            padding: 22px 14px;
+            min-height: 100vh;
+          }
+          .pdh-side-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 24px;
+            padding: 0 6px;
+          }
+          .pdh-side-logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #ffffff;
+            flex-shrink: 0;
+          }
+          .pdh-side-logo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+          }
+          .pdh-side-brand-name {
+            font-weight: 800;
+            font-size: 0.98rem;
+            color: #ffffff;
+          }
+          .pdh-side-section-label {
+            display: block;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            color: rgba(255, 255, 255, 0.72);
+            padding: 0 8px 6px;
+          }
+          .pdh-month-item {
+            flex-direction: row;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            text-align: left;
+          }
+          .pdh-month-text-mobile {
+            display: none;
+          }
+          .pdh-month-text-desktop {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+          }
+          .pdh-month-name {
+            font-size: 0.88rem;
+            font-weight: 700;
+            line-height: 1.2;
+          }
+          .pdh-month-status {
+            font-size: 0.72rem;
+            opacity: 0.82;
+          }
+          .pdh-side-footer {
+            margin-top: auto;
+            padding-top: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+          }
+          .pdh-side-link {
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.9);
+            text-align: left;
+            padding: 8px 10px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            border-radius: 8px;
+          }
+          .pdh-side-link:hover {
+            background: rgba(255, 255, 255, 0.1);
+          }
+          .pdh-main {
+            padding: 28px 36px 48px;
+          }
+          .pdh-desktop-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 22px;
+          }
+          .pdh-page-title {
+            margin: 0;
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: #7a1c24;
+          }
+          .pdh-page-sub {
+            font-size: 0.88rem;
+            color: #6e6568;
+            margin-top: 3px;
+          }
+          .pdh-student-pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #fbf2f3;
+            border: 1px solid #eedadf;
+            border-radius: 9999px;
+            padding: 5px 14px 5px 6px;
+            cursor: pointer;
+          }
+          .pdh-student-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 9999px;
+            background: #7a1c24;
+            color: #ffffff;
+            display: grid;
+            place-items: center;
+            font-weight: 800;
+            font-size: 0.85rem;
+          }
+          .pdh-student-name {
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: #1e1b1c;
+          }
+          .pdh-live-card {
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            padding: 22px 26px;
+            margin-bottom: 28px;
+          }
+          .pdh-live-cam-box {
+            display: flex;
+          }
+          .pdh-live-schedule {
+            font-size: 1.25rem;
+          }
+          .pdh-videos-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+          }
+          .pdh-video-card {
+            flex-direction: column;
+            align-items: stretch;
+            padding: 0;
+            overflow: hidden;
+          }
+          .pdh-video-thumb {
+            width: 100%;
+            height: 112px;
+            border-radius: 0;
+          }
+          .pdh-play-circle {
+            width: 42px;
+            height: 42px;
+          }
+          .pdh-video-meta {
+            padding: 12px 14px 14px;
+          }
+          .pdh-pdf-row {
+            padding: 12px 18px;
+          }
+          .pdh-btn-mobile-label {
+            display: none;
+          }
+          .pdh-btn-desktop-label {
+            display: inline;
+          }
+        }
+      `}</style>
     </div>
   );
 }

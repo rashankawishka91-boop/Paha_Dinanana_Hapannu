@@ -1,13 +1,19 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useApp } from "../lib/Provider";
 
 export default function Header() {
   const { S, me, login, lang, toggleLang, theme, toggleTheme, t } = useApp();
   const router = useRouter();
+  const pathname = usePathname();
   const isSi = lang === "si";
   const isLight = theme === "light";
+
+  // New clean Maroon+White UI on /, /login, and /dashboard has its own dedicated navigation
+  if (pathname === "/" || pathname === "/login" || pathname === "/dashboard") {
+    return null;
+  }
 
   const handleLogout = () => {
     login(null);
