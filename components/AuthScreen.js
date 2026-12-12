@@ -354,6 +354,12 @@ export default function AuthScreen({ defaultMode = "login" }) {
           background: #ffffff;
           font-family: "Figtree", "Noto Sans Sinhala", sans-serif;
         }
+        .pdh-auth-shell :global(h1),
+        .pdh-auth-shell :global(h2),
+        .pdh-auth-shell :global(h3) {
+          font-family: "Figtree", "Noto Sans Sinhala", sans-serif;
+          color: inherit;
+        }
         .pdh-auth-hero {
           position: relative;
           overflow: hidden;

@@ -28,6 +28,35 @@ function getShortMonthLabel(monthStr, isSi) {
   return (words[0] || m).slice(0, 4);
 }
 
+function getMonthSortValue(monthStr) {
+  const m = String(monthStr || "").trim();
+  const yearMatch = m.match(/(20\d{2})/);
+  const year = yearMatch ? Number(yearMatch[1]) : 2026;
+  const months = [
+    ["ජනවාරි", "january", "jan"],
+    ["පෙබරවාරි", "february", "feb"],
+    ["මාර්තු", "march", "mar"],
+    ["අප්‍රේල්", "april", "apr"],
+    ["මැයි", "may"],
+    ["ජූනි", "june", "jun"],
+    ["ජූලි", "july", "jul"],
+    ["අගෝස්තු", "august", "aug"],
+    ["සැප්තැම්බර්", "september", "sep"],
+    ["ඔක්තෝබර්", "october", "oct"],
+    ["නොවැම්බර්", "november", "nov"],
+    ["දෙසැම්බර්", "december", "dec"],
+  ];
+  const lower = m.toLowerCase();
+  let monthNum = 99;
+  for (let i = 0; i < months.length; i++) {
+    if (months[i].some((token) => lower.includes(token))) {
+      monthNum = i + 1;
+      break;
+    }
+  }
+  return year * 100 + monthNum;
+}
+
 function LockIcon({ unlocked }) {
   if (unlocked) {
     return (
@@ -97,9 +126,10 @@ export default function Dash() {
         (typeof window !== "undefined" ? localStorage.getItem("paha_dinana_me") : null)
     );
 
-  const gradeFolders = (S.folders || []).filter(
-    (f) => Number(f.grade || 5) === Number(selectedGrade)
-  );
+  const gradeFolders = (S.folders || [])
+    .filter((f) => Number(f.grade || 5) === Number(selectedGrade))
+    .slice()
+    .sort((a, b) => getMonthSortValue(a.month) - getMonthSortValue(b.month));
 
   // Pick initial active folder cleanly (current month first, else first available)
   useEffect(() => {
@@ -414,6 +444,14 @@ export default function Dash() {
             >
               {isSi ? "උදව් (Help)" : "Help"}
             </a>
+            <button
+              type="button"
+              className="pdh-side-link"
+              onClick={handleLogout}
+              style={{ color: "rgba(255,255,255,0.75)" }}
+            >
+              {isSi ? "ඉවත් වන්න (Logout)" : "Logout"}
+            </button>
           </div>
         </aside>
 
@@ -432,14 +470,29 @@ export default function Dash() {
               </div>
             </div>
 
-            <button
-              type="button"
-              className="pdh-student-pill"
-              onClick={() => setShowProfileModal(true)}
-            >
-              <span className="pdh-student-avatar">{studentInitial}</span>
-              <span className="pdh-student-name">{currentMe.name}</span>
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <div className="pdh-grade-switch">
+                {[3, 4, 5].map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => handleGradeChange(g)}
+                    className={`pdh-grade-chip ${Number(selectedGrade) === g ? "active" : ""}`}
+                  >
+                    {isSi ? `${g} ශ්‍රේ.` : `Gr ${g}`}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="pdh-student-pill"
+                onClick={() => setShowProfileModal(true)}
+              >
+                <span className="pdh-student-avatar">{studentInitial}</span>
+                <span className="pdh-student-name">{currentMe.name}</span>
+              </button>
+            </div>
           </div>
 
           {!activeFolder ? (
@@ -766,6 +819,13 @@ export default function Dash() {
           font-family: "Figtree", "Noto Sans Sinhala", sans-serif;
           display: flex;
           flex-direction: column;
+        }
+        .pdh-dash-shell :global(h1),
+        .pdh-dash-shell :global(h2),
+        .pdh-dash-shell :global(h3),
+        .pdh-dash-shell :global(h4) {
+          font-family: "Figtree", "Noto Sans Sinhala", sans-serif;
+          color: inherit;
         }
         .pdh-mobile-topbar {
           background: #7a1c24;
@@ -1302,6 +1362,28 @@ export default function Dash() {
             font-size: 0.88rem;
             color: #6e6568;
             margin-top: 3px;
+          }
+          .pdh-grade-switch {
+            display: flex;
+            background: #fbf2f3;
+            border: 1px solid #eedadf;
+            border-radius: 9999px;
+            padding: 3px;
+            gap: 2px;
+          }
+          .pdh-grade-chip {
+            border: none;
+            background: transparent;
+            color: #6e6568;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 5px 11px;
+            border-radius: 9999px;
+            cursor: pointer;
+          }
+          .pdh-grade-chip.active {
+            background: #7a1c24;
+            color: #ffffff;
           }
           .pdh-student-pill {
             display: flex;
