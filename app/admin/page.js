@@ -99,10 +99,12 @@ export default function Admin() {
   useEffect(() => {
     if (!ready) return;
     const currentId = localStorage.getItem("paha_dinana_me") || localStorage.getItem("cls_me");
-    const activeUser = S.users.find(u => u.id === currentId || u.id === me?.id || u.phone === "admin");
+    const activeUser = currentId
+      ? S.users.find(u => u.id === currentId || u.id === me?.id)
+      : me;
 
     if (!activeUser || !activeUser.admin) {
-      router.replace("/login?role=admin");
+      router.replace("/login");
     } else if (!me && activeUser) {
       login(activeUser.id);
     }

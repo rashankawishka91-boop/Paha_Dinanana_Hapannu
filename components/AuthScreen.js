@@ -36,6 +36,24 @@ export default function AuthScreen({ defaultMode = "login" }) {
     router.replace(me.admin ? "/admin" : "/dashboard");
   }, [ready, me, router]);
 
+  if (!ready || me) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          background: "#7a1c24",
+          color: "#ffffff",
+          fontFamily: "'Figtree', 'Noto Sans Sinhala', sans-serif",
+          fontWeight: 700,
+        }}
+      >
+        {isSi ? "පූරණය වෙමින්..." : "Loading..."}
+      </div>
+    );
+  }
+
   const isAdminIdentifier = phone.trim().toLowerCase() === "admin";
 
   const handleSubmit = (e) => {

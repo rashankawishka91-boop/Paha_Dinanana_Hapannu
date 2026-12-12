@@ -1,4 +1,4 @@
-const CACHE_NAME = "paha-dinana-pwa-v1";
+const CACHE_NAME = "paha-dinana-pwa-v2";
 const PRECACHE_URLS = [
   "/manifest.json",
   "/icon-192.png",
