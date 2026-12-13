@@ -135,7 +135,8 @@ export async function POST(req) {
       body?.apiKey || process.env.TRACCAR_SMS_KEY || ""
     ).trim();
 
-    const message = `පහ දිනන හපන්නු (190+ පේපර් පන්තිය)\nඔබගේ OTP කේතය: ${code}\nමෙය විනාඩි 5ක් සඳහා වලංගු වේ.`;
+    // Keep message <= 160 GSM-7 ASCII chars (1 single SMS segment) so Android SmsManager never drops >70-char Unicode SMS
+    const message = `Paha Dinana Hapannu OTP: ${code} (Valid 5 min)`;
 
     const sendResult = await sendViaTraccar(urls, apiKey, to, message);
     if (!sendResult.ok) {
