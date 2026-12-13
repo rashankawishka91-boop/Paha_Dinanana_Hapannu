@@ -51,6 +51,7 @@ export default function Admin() {
   const [gradeFilter, setGradeFilter] = useState(5);
   const [payFilter, setPayFilter] = useState("pending"); // pending | approved | rejected | all
   const [studentSearch, setStudentSearch] = useState("");
+  const [studentClassFilter, setStudentClassFilter] = useState("all"); // all | normal | both
   const [viewSlip, setViewSlip] = useState(null);
   const [previewItem, setPreviewItem] = useState(null);
 
@@ -329,12 +330,26 @@ export default function Admin() {
     });
   };
 
-  const updatePayStatus = (payId, status) => {
+  const updatePayStatus = (payId, status, classMode = null) => {
+    const currentPay = (S.pays || []).find((x) => x.id === payId);
+    const baseDate = String(currentPay?.date || new Date().toLocaleDateString())
+      .replace(/\s*·\s*රු\.\s*1500\s*\(පන්ති 2ම\)/g, "")
+      .trim();
+    const nextDate =
+      classMode === "both"
+        ? `${baseDate} · රු. 1500 (පන්ති 2ම)`
+        : classMode === "normal"
+        ? baseDate
+        : currentPay?.date || baseDate;
+
     update((s) => {
       const p = s.pays.find((x) => x.id === payId);
-      if (p) p.status = status;
+      if (p) {
+        p.status = status;
+        if (classMode) p.date = nextDate;
+      }
     });
-    updateSupabasePayStatus(payId, status);
+    updateSupabasePayStatus(payId, status, classMode ? nextDate : null);
     if (viewSlip?.id === payId) setViewSlip(null);
   };
 
@@ -533,19 +548,46 @@ export default function Admin() {
                             <button
                               type="button"
                               className="pdh-adm-btn-outline"
-                              onClick={() => setViewSlip({ ...p, studentName: stUser?.name, monthName: folder?.month })}
+                              onClick={() =>
+                                setViewSlip({
+                                  ...p,
+                                  studentName: stUser?.name,
+                                  studentGrade: Number(stUser?.grade || 5),
+                                  monthName: folder?.month,
+                                })
+                              }
                             >
                               🖼 {isSi ? "රිසිට්පත බලන්න" : "View Slip"}
                             </button>
                           )}
                           {p.status !== "approved" && (
-                            <button
-                              type="button"
-                              className="pdh-adm-btn-primary"
-                              onClick={() => updatePayStatus(p.id, "approved")}
-                            >
-                              ✓ {isSi ? "Approve" : "Approve"}
-                            </button>
+                            Number(stUser?.grade || 5) === 3 ? (
+                              <button
+                                type="button"
+                                className="pdh-adm-btn-primary"
+                                onClick={() => updatePayStatus(p.id, "approved", "normal")}
+                              >
+                                ✓ {isSi ? "Approve (1,000)" : "Approve"}
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  className="pdh-adm-btn-primary"
+                                  onClick={() => updatePayStatus(p.id, "approved", "normal")}
+                                >
+                                  ✓ {isSi ? "සාමාන්‍ය (1,000)" : "Normal (1,000)"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="pdh-adm-btn-primary"
+                                  style={{ background: "#b45309" }}
+                                  onClick={() => updatePayStatus(p.id, "approved", "both")}
+                                >
+                                  ⭐ {isSi ? "පන්ති 2ම (1,500)" : "Both (1,500)"}
+                                </button>
+                              </>
+                            )
                           )}
                           {p.status !== "rejected" && (
                             <button
@@ -874,62 +916,167 @@ export default function Admin() {
           )}
 
           {/* TAB 4: STUDENTS BY GRADE */}
-          {tab === "students" && (
-            <section>
-              <div className="pdh-adm-topbar">
-                <h1 className="pdh-adm-h1">
-                  {isSi
-                    ? `${gradeFilter} ශ්‍රේණියේ සිසුන් (${studentsInGrade.length})`
-                    : `Grade ${gradeFilter} Students (${studentsInGrade.length})`}
-                </h1>
-                <input
-                  type="text"
-                  className="pdh-adm-search"
-                  placeholder={isSi ? "නම හෝ අංකය සොයන්න..." : "Search name or phone..."}
-                  value={studentSearch}
-                  onChange={(e) => setStudentSearch(e.target.value)}
-                />
-              </div>
+          {tab === "students" && (() => {
+            const getStudentTier = (u) => {
+              const userApproved = (S.pays || []).filter(
+                (p) => p.uid === u.id && p.status === "approved"
+              );
+              const hasBundle = userApproved.some((p) =>
+                String(p.date || "").includes("පන්ති 2ම")
+              );
+              const hasVib = userApproved.some((p) => {
+                const fl = (S.folders || []).find((f) => f.id === p.fid);
+                return fl?.category === "විභව්‍යතාමාන පන්තිය";
+              });
+              const hasNormal = userApproved.some((p) => {
+                const fl = (S.folders || []).find((f) => f.id === p.fid);
+                return fl?.category !== "විභව්‍යතාමාන පන්තිය";
+              });
+              if (hasBundle || (hasVib && hasNormal) || hasVib) return "both";
+              if (hasNormal) return "normal";
+              return "none";
+            };
 
-              {studentsInGrade.length === 0 ? (
-                <div className="pdh-adm-empty">
-                  {isSi ? `${gradeFilter} ශ්‍රේණියේ සිසුන් හමු නොවීය.` : `No students found in Grade ${gradeFilter}.`}
+            const normalCount = studentsInGrade.filter((u) => getStudentTier(u) === "normal").length;
+            const bothCount = studentsInGrade.filter((u) => getStudentTier(u) === "both").length;
+            const displayedStudents = studentsInGrade.filter((u) => {
+              if (studentClassFilter === "all") return true;
+              return getStudentTier(u) === studentClassFilter;
+            });
+
+            return (
+              <section>
+                <div className="pdh-adm-topbar">
+                  <h1 className="pdh-adm-h1">
+                    {isSi
+                      ? `${gradeFilter} ශ්‍රේණියේ සිසුන් (${studentsInGrade.length})`
+                      : `Grade ${gradeFilter} Students (${studentsInGrade.length})`}
+                  </h1>
+                  <input
+                    type="text"
+                    className="pdh-adm-search"
+                    placeholder={isSi ? "නම හෝ අංකය සොයන්න..." : "Search name or phone..."}
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                  />
                 </div>
-              ) : (
-                <div className="pdh-adm-list">
-                  {studentsInGrade.map((u) => {
-                    const approvedMonths = (S.pays || [])
-                      .filter((p) => p.uid === u.id && p.status === "approved")
-                      .map((p) => S.folders.find((f) => f.id === p.fid)?.month || p.fid);
-                    return (
-                      <div key={u.id} className="pdh-adm-card-row">
-                        <div>
-                          <div style={{ fontWeight: 800, fontSize: "0.95rem" }}>{u.name}</div>
-                          <div style={{ fontSize: "0.82rem", color: "#6e6568", marginTop: "2px" }}>
-                            📞 {u.phone} · {isSi ? `${u.grade || 5} ශ්‍රේණිය` : `Grade ${u.grade || 5}`}
-                          </div>
-                          <div style={{ fontSize: "0.78rem", color: "#7a1c24", marginTop: "4px", fontWeight: 600 }}>
-                            {approvedMonths.length > 0
-                              ? `${isSi ? "ගෙවූ මාස:" : "Paid:"} ${approvedMonths.join(", ")}`
-                              : isSi
-                              ? "තවම ගෙවූ මාස නැත"
-                              : "No paid months"}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          className="pdh-adm-btn-danger"
-                          onClick={() => handleDeleteStudent(u)}
-                        >
-                          {isSi ? "ඉවත් කරන්න" : "Remove"}
-                        </button>
+
+                {/* Class enrollment counts */}
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(165px, 1fr))",
+                    gap: "10px",
+                    marginBottom: "14px",
+                  }}
+                >
+                  <div className="pdh-adm-form-card" style={{ padding: "12px 14px" }}>
+                    <div style={{ fontSize: "0.78rem", color: "#6e6568", fontWeight: 700 }}>
+                      {isSi ? "මුළු සිසුන්" : "Total Students"}
+                    </div>
+                    <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "#7a1c24" }}>
+                      {studentsInGrade.length}
+                    </div>
+                  </div>
+                  <div className="pdh-adm-form-card" style={{ padding: "12px 14px" }}>
+                    <div style={{ fontSize: "0.78rem", color: "#6e6568", fontWeight: 700 }}>
+                      {isSi ? "සාමාන්‍ය පන්තිය පමණක් (1,000)" : "Normal Class Only"}
+                    </div>
+                    <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "#15803d" }}>
+                      {normalCount}
+                    </div>
+                  </div>
+                  {(gradeFilter === 4 || gradeFilter === 5) && (
+                    <div
+                      className="pdh-adm-form-card"
+                      style={{ padding: "12px 14px", background: "#fffbeb", borderColor: "rgba(245,158,11,0.45)" }}
+                    >
+                      <div style={{ fontSize: "0.78rem", color: "#92400e", fontWeight: 700 }}>
+                        {isSi ? "⭐ පන්ති 2ම (1,500)" : "⭐ Both Classes (1,500)"}
                       </div>
-                    );
-                  })}
+                      <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "#b45309" }}>
+                        {bothCount}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </section>
-          )}
+
+                {(gradeFilter === 4 || gradeFilter === 5) && (
+                  <div className="pdh-adm-grade-tabs" style={{ marginBottom: "14px" }}>
+                    {[
+                      ["all", isSi ? `සියල්ල (${studentsInGrade.length})` : `All (${studentsInGrade.length})`],
+                      ["normal", isSi ? `සාමාන්‍ය පමණක් (${normalCount})` : `Normal (${normalCount})`],
+                      ["both", isSi ? `⭐ පන්ති 2ම (${bothCount})` : `⭐ Both (${bothCount})`],
+                    ].map(([k, lbl]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`pdh-adm-grade-pill ${studentClassFilter === k ? "active" : ""}`}
+                        onClick={() => setStudentClassFilter(k)}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {displayedStudents.length === 0 ? (
+                  <div className="pdh-adm-empty">
+                    {isSi ? `${gradeFilter} ශ්‍රේණියේ සිසුන් හමු නොවීය.` : `No students found in Grade ${gradeFilter}.`}
+                  </div>
+                ) : (
+                  <div className="pdh-adm-list">
+                    {displayedStudents.map((u) => {
+                      const tier = getStudentTier(u);
+                      const approvedMonths = (S.pays || [])
+                        .filter((p) => p.uid === u.id && p.status === "approved")
+                        .map((p) => {
+                          const fl = S.folders.find((f) => f.id === p.fid);
+                          const isBundle = String(p.date || "").includes("පන්ති 2ම");
+                          return `${fl?.month || p.fid}${isBundle ? " (පන්ති 2ම)" : ""}`;
+                        });
+                      return (
+                        <div key={u.id} className="pdh-adm-card-row">
+                          <div>
+                            <div style={{ fontWeight: 800, fontSize: "0.95rem", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                              <span>{u.name}</span>
+                              {tier === "both" && (
+                                <span className="pdh-adm-tag" style={{ background: "#fef3c7", color: "#92400e" }}>
+                                  ⭐ පන්ති 2ම (1,500)
+                                </span>
+                              )}
+                              {tier === "normal" && (
+                                <span className="pdh-adm-tag" style={{ background: "#dcfce7", color: "#166534" }}>
+                                  සාමාන්‍ය (1,000)
+                                </span>
+                              )}
+                            </div>
+                            <div style={{ fontSize: "0.82rem", color: "#6e6568", marginTop: "2px" }}>
+                              📞 {u.phone} · {isSi ? `${u.grade || 5} ශ්‍රේණිය` : `Grade ${u.grade || 5}`}
+                            </div>
+                            <div style={{ fontSize: "0.78rem", color: "#7a1c24", marginTop: "4px", fontWeight: 600 }}>
+                              {approvedMonths.length > 0
+                                ? `${isSi ? "ගෙවූ මාස:" : "Paid:"} ${approvedMonths.join(", ")}`
+                                : isSi
+                                ? "තවම ගෙවූ මාස නැත"
+                                : "No paid months"}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="pdh-adm-btn-danger"
+                            onClick={() => handleDeleteStudent(u)}
+                          >
+                            {isSi ? "ඉවත් කරන්න" : "Remove"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            );
+          })()}
 
           {/* TAB 5: SETTINGS */}
           {tab === "settings" && (
@@ -1054,32 +1201,34 @@ export default function Admin() {
                 </div>
               </div>
 
-              <div className="pdh-adm-field">
-                <label>{isSi ? "පන්ති වර්ගය (Class Type)" : "Class Type"}</label>
-                <select
-                  value={mf.category}
-                  onChange={(e) => {
-                    const cat = e.target.value;
-                    setMf((p) => ({
-                      ...p,
-                      category: cat,
-                      price:
-                        cat === "විභව්‍යතාමාන පන්තිය"
-                          ? "1500"
-                          : Number(p.grade) === 3
-                          ? "800"
-                          : "1000",
-                    }));
-                  }}
-                >
-                  <option value="පේපර් පන්තිය">
-                    {isSi ? "පේපර් පන්තිය (සාමාන්‍ය · රු. 1,000)" : "Paper Class (Normal · Rs. 1,000)"}
-                  </option>
-                  <option value="විභව්‍යතාමාන පන්තිය">
-                    {isSi ? "⭐ විභව්‍යතාමාන පන්තිය (රු. 1,500)" : "⭐ Vibhavyathamana Class (Rs. 1,500)"}
-                  </option>
-                </select>
-              </div>
+              {(Number(mf.grade) === 4 || Number(mf.grade) === 5) && (
+                <div className="pdh-adm-field">
+                  <label>{isSi ? "පන්ති වර්ගය (Class Type)" : "Class Type"}</label>
+                  <select
+                    value={mf.category}
+                    onChange={(e) => {
+                      const cat = e.target.value;
+                      setMf((p) => ({
+                        ...p,
+                        category: cat,
+                        price:
+                          cat === "විභව්‍යතාමාන පන්තිය"
+                            ? "1500"
+                            : Number(p.grade) === 3
+                            ? "800"
+                            : "1000",
+                      }));
+                    }}
+                  >
+                    <option value="පේපර් පන්තිය">
+                      {isSi ? "පේපර් පන්තිය (සාමාන්‍ය · රු. 1,000)" : "Paper Class (Normal · Rs. 1,000)"}
+                    </option>
+                    <option value="විභව්‍යතාමාන පන්තිය">
+                      {isSi ? "⭐ විභව්‍යතාමාන පන්තිය (රු. 1,500)" : "⭐ Vibhavyathamana Class (Rs. 1,500)"}
+                    </option>
+                  </select>
+                </div>
+              )}
 
               <div className="pdh-adm-field">
                 <label>{isSi ? "මාසය (උදා: 2026 දෙසැම්බර්)" : "Month Name"}</label>
@@ -1138,14 +1287,36 @@ export default function Admin() {
                 marginBottom: "14px",
               }}
             />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-              <button
-                type="button"
-                className="pdh-adm-btn-primary"
-                onClick={() => updatePayStatus(viewSlip.id, "approved")}
-              >
-                ✓ {isSi ? "Approve" : "Approve"}
-              </button>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              {Number(viewSlip.studentGrade || 5) === 3 ? (
+                <button
+                  type="button"
+                  className="pdh-adm-btn-primary"
+                  style={{ flex: 1 }}
+                  onClick={() => updatePayStatus(viewSlip.id, "approved", "normal")}
+                >
+                  ✓ {isSi ? "Approve (1,000)" : "Approve"}
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="pdh-adm-btn-primary"
+                    style={{ flex: 1 }}
+                    onClick={() => updatePayStatus(viewSlip.id, "approved", "normal")}
+                  >
+                    ✓ {isSi ? "සාමාන්‍ය (1,000)" : "Normal (1,000)"}
+                  </button>
+                  <button
+                    type="button"
+                    className="pdh-adm-btn-primary"
+                    style={{ flex: 1, background: "#b45309" }}
+                    onClick={() => updatePayStatus(viewSlip.id, "approved", "both")}
+                  >
+                    ⭐ {isSi ? "පන්ති 2ම (1,500)" : "Both (1,500)"}
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 className="pdh-adm-btn-danger"

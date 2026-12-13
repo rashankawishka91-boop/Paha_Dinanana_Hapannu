@@ -294,11 +294,11 @@ export default function Dash() {
           : "Please select your payment slip image."
       );
     }
-    if (file.size > 1.5e6) {
+    if (file.size > 5 * 1024 * 1024) {
       return alert(
         isSi
-          ? "රූපයේ ප්‍රමාණය 1.5MB ට අඩු විය යුතුය."
-          : "Image size must be under 1.5MB."
+          ? "රූපයේ ප්‍රමාණය 5MB ට අඩු විය යුතුය."
+          : "Image size must be under 5MB."
       );
     }
     const dateTag = payBundleBoth
