@@ -32,7 +32,6 @@ export default function AuthScreen({ defaultMode = "login" }) {
       }
       if (params.get("role") === "admin") {
         setMode("login");
-        setPhone("admin");
         setSecretAdminMode(true);
       }
     }
@@ -109,37 +108,36 @@ export default function AuthScreen({ defaultMode = "login" }) {
     }
 
     // Login Flow
-    if (!rawPhone) {
-      return setErr(
-        isSi
-          ? "කරුණාකර ඔබගේ දුරකථන අංකය ඇතුළත් කරන්න."
-          : "Please enter your phone number."
-      );
-    }
-
-    // Admin login support
-    if (isAdminIdentifier) {
+    // Admin login support (when typing "admin" or in secret mode)
+    if (isAdminIdentifier || secretAdminMode) {
       const matchedAdmin =
         (adminPass === "admin123" &&
           (S.users.find((u) => u.admin) || { id: "admin", admin: true })) ||
         S.users.find(
           (u) =>
             u.admin &&
-            (u.phone?.toLowerCase() === "admin" || u.id?.toLowerCase() === "admin") &&
             u.pass === adminPass
         );
 
       if (!matchedAdmin) {
         return setErr(
           isSi
-            ? "පාලක මුරපදය (Admin Password) වැරදියි."
-            : "Invalid admin password."
+            ? "මුරපදය වැරදියි."
+            : "Invalid password."
         );
       }
       login(matchedAdmin.id);
       setLoading(true);
       router.push("/admin");
       return;
+    }
+
+    if (!rawPhone) {
+      return setErr(
+        isSi
+          ? "කරුණාකර ඔබගේ දුරකථන අංකය ඇතුළත් කරන්න."
+          : "Please enter your phone number."
+      );
     }
 
     if (normPhone.length < 9) {
@@ -197,7 +195,6 @@ export default function AuthScreen({ defaultMode = "login" }) {
               if (next >= 5) {
                 setLogoTaps(0);
                 setMode("login");
-                setPhone("admin");
                 setSecretAdminMode(true);
                 setErr("");
               } else {
@@ -343,7 +340,7 @@ export default function AuthScreen({ defaultMode = "login" }) {
               <div className="pdh-field">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <label htmlFor="pdh-admin-pass">
-                    {isSi ? "පාලක මුරපදය (Admin Password)" : "Admin Password"}
+                    {isSi ? "මුරපදය" : "Password"}
                   </label>
                   <button
                     type="button"
@@ -367,7 +364,7 @@ export default function AuthScreen({ defaultMode = "login" }) {
                       padding: 0,
                     }}
                   >
-                    {isSi ? "← සිසු පිවිසුමට" : "← Student Login"}
+                    {isSi ? "← ආපසු" : "← Back"}
                   </button>
                 </div>
                 <input
