@@ -71,6 +71,7 @@ export default function Admin() {
 
   // Add Content (Video / PDF / Zoom) form
   const [selectedFid, setSelectedFid] = useState("");
+  const [contentClassType, setContentClassType] = useState("පේපර් පන්තිය"); // "පේපර් පන්තිය" | "විභව්‍යතාමාන පන්තිය"
   const [inputMode, setInputMode] = useState("link"); // "link" | "upload"
   const [uploadedFileName, setUploadedFileName] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
@@ -144,19 +145,38 @@ export default function Admin() {
     .slice()
     .sort((a, b) => getMonthSortValue(a.month) - getMonthSortValue(b.month));
 
+  const contentFolders = gradeFolders.filter((f) => {
+    if (gradeFilter === 3) return f.category !== "විභව්‍යතාමාන පන්තිය";
+    return contentClassType === "විභව්‍යතාමාන පන්තිය"
+      ? f.category === "විභව්‍යතාමාන පන්තිය"
+      : f.category !== "විභව්‍යතාමාන පන්තිය";
+  });
+
+  // Unique months in current grade so Admin can always pick any month for Vibhavyathamana too
+  const gradeMonthNames = Array.from(
+    new Set(gradeFolders.map((f) => String(f.month || "").trim()).filter(Boolean))
+  );
+
   useEffect(() => {
-    if (gradeFolders.length === 0) {
+    if (gradeFilter === 3 && contentClassType !== "පේපර් පන්තිය") {
+      setContentClassType("පේපර් පන්තිය");
+    }
+  }, [gradeFilter, contentClassType]);
+
+  useEffect(() => {
+    const pool = contentFolders.length > 0 ? contentFolders : gradeFolders;
+    if (pool.length === 0) {
       setSelectedFid("");
       return;
     }
-    if (!selectedFid || !gradeFolders.some((f) => f.id === selectedFid)) {
+    if (!selectedFid || !pool.some((f) => f.id === selectedFid)) {
       const curr =
-        gradeFolders.find((f) => isRealCurrentMonth(f.month)) ||
-        gradeFolders.find((f) => f.isCurrentMonth || f.is_current_month) ||
-        gradeFolders[gradeFolders.length - 1];
+        pool.find((f) => isRealCurrentMonth(f.month)) ||
+        pool.find((f) => f.isCurrentMonth || f.is_current_month) ||
+        pool[pool.length - 1];
       setSelectedFid(curr.id);
     }
-  }, [gradeFilter, gradeFolders, selectedFid]);
+  }, [gradeFilter, contentClassType, gradeFolders, contentFolders, selectedFid]);
 
   if (!ready || !me || !me.admin) {
     return (
@@ -316,10 +336,49 @@ export default function Admin() {
           : "Please enter title and URL or upload a file."
       );
     }
+
+    const baseFolder = (S.folders || []).find((f) => f.id === selectedFid);
+    let targetFolderId = selectedFid;
+
     update((s) => {
+      // If Admin chose Vibhavyathamana class for a month that only had a Normal folder, auto-create the Vibhavyathamana folder
+      if (
+        (gradeFilter === 4 || gradeFilter === 5) &&
+        contentClassType === "විභව්‍යතාමාන පන්තිය" &&
+        baseFolder &&
+        baseFolder.category !== "විභව්‍යතාමාන පන්තිය"
+      ) {
+        let vibFolder = s.folders.find(
+          (f) =>
+            Number(f.grade || 5) === Number(gradeFilter) &&
+            String(f.month || "").trim() === String(baseFolder.month || "").trim() &&
+            f.category === "විභව්‍යතාමාන පන්තිය"
+        );
+        if (!vibFolder) {
+          vibFolder = {
+            id: uid(),
+            grade: Number(gradeFilter),
+            month: baseFolder.month,
+            name: `${baseFolder.month} · විභව්‍යතාමාන පන්තිය (${gradeFilter} ශ්‍රේණිය)`,
+            category: "විභව්‍යතාමාන පන්තිය",
+            price: 1500,
+            zoomUrl: "",
+            zoom_url: "",
+            zoomSchedule: "",
+            zoom_schedule: "",
+            description: "4 සහ 5 ශ්‍රේණි විභව්‍යතාමාන විශේෂ පන්තිය",
+            desc: "4 සහ 5 ශ්‍රේණි විභව්‍යතාමාන විශේෂ පන්තිය",
+            isCurrentMonth: Boolean(baseFolder.isCurrentMonth || baseFolder.is_current_month),
+            is_current_month: Boolean(baseFolder.isCurrentMonth || baseFolder.is_current_month),
+          };
+          s.folders.push(vibFolder);
+        }
+        targetFolderId = vibFolder.id;
+      }
+
       s.items.push({
         id: uid(),
-        fid: selectedFid,
+        fid: targetFolderId,
         type: ci.type,
         week: ci.week || "1 වන සතිය",
         title: ci.title.trim(),
@@ -328,6 +387,10 @@ export default function Admin() {
         schedule: ci.schedule.trim(),
       });
     });
+
+    if (targetFolderId !== selectedFid) {
+      setSelectedFid(targetFolderId);
+    }
     setCi((p) => ({ ...p, title: "", url: "", subject: "", schedule: "" }));
     setUploadedFileName("");
     setFileInputKey((k) => k + 1);
@@ -405,7 +468,11 @@ export default function Admin() {
     router.replace("/login");
   };
 
-  const monthItems = (S.items || []).filter((i) => i.fid === selectedFid);
+  const activeContentFolder =
+    contentFolders.find((f) => f.id === selectedFid) || null;
+  const monthItems = activeContentFolder
+    ? (S.items || []).filter((i) => i.fid === activeContentFolder.id)
+    : [];
 
   return (
     <div className="pdh-adm-shell">
@@ -685,6 +752,26 @@ export default function Admin() {
                 {isSi ? `${gradeFilter} ශ්‍රේණිය — Video / PDF / Zoom එක් කිරීම` : `Grade ${gradeFilter} — Add Videos & PDFs`}
               </h1>
 
+              {/* Class Type Toggle for Grade 4 & 5 */}
+              {(gradeFilter === 4 || gradeFilter === 5) && (
+                <div className="pdh-adm-grade-tabs" style={{ marginBottom: "14px" }}>
+                  <button
+                    type="button"
+                    className={`pdh-adm-grade-pill ${contentClassType === "පේපර් පන්තිය" ? "active" : ""}`}
+                    onClick={() => setContentClassType("පේපර් පන්තිය")}
+                  >
+                    📘 {isSi ? "සාමාන්‍ය පේපර් පන්තිය (1,000)" : "Normal Paper Class"}
+                  </button>
+                  <button
+                    type="button"
+                    className={`pdh-adm-grade-pill ${contentClassType === "විභව්‍යතාමාන පන්තිය" ? "active" : ""}`}
+                    onClick={() => setContentClassType("විභව්‍යතාමාන පන්තිය")}
+                  >
+                    ⭐ {isSi ? "විභව්‍යතාමාන පන්තිය (1,500)" : "Vibhavyathamana Class"}
+                  </button>
+                </div>
+              )}
+
               {/* Month & Week Dropdown Selectors */}
               {gradeFolders.length === 0 ? (
                 <div className="pdh-adm-empty" style={{ marginBottom: "16px" }}>
@@ -697,9 +784,9 @@ export default function Admin() {
                   <div className="pdh-adm-field">
                     <label>{isSi ? "අදාළ මාසය තෝරන්න:" : "Select Month:"}</label>
                     <select value={selectedFid} onChange={(e) => setSelectedFid(e.target.value)}>
-                      {gradeFolders.map((f) => (
+                      {(contentFolders.length > 0 ? contentFolders : gradeFolders).map((f) => (
                         <option key={f.id} value={f.id}>
-                          {f.month} {f.category === "විභව්‍යතාමාන පන්තිය" ? "— ⭐ විභව්‍යතාමාන පන්තිය" : ""}
+                          {f.month} {contentClassType === "විභව්‍යතාමාන පන්තිය" ? "— ⭐ විභව්‍යතාමාන පන්තිය" : ""}
                         </option>
                       ))}
                     </select>
