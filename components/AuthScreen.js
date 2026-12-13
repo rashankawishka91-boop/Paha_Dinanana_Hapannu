@@ -318,23 +318,25 @@ export default function AuthScreen({ defaultMode = "login" }) {
               </>
             )}
 
-            <div className="pdh-field">
-              <label htmlFor="pdh-phone">
-                {isSi ? "දුරකථන අංකය" : "Phone Number"}
-              </label>
-              <input
-                id="pdh-phone"
-                type={mode === "login" ? "text" : "tel"}
-                inputMode={mode === "login" ? "text" : "tel"}
-                placeholder="07X XXX XXXX"
-                value={phone}
-                onChange={(e) => {
-                  setPhone(e.target.value);
-                  if (err) setErr("");
-                }}
-                autoComplete="tel"
-              />
-            </div>
+            {!(mode === "login" && secretAdminMode) && (
+              <div className="pdh-field">
+                <label htmlFor="pdh-phone">
+                  {isSi ? "දුරකථන අංකය" : "Phone Number"}
+                </label>
+                <input
+                  id="pdh-phone"
+                  type={mode === "login" ? "text" : "tel"}
+                  inputMode={mode === "login" ? "text" : "tel"}
+                  placeholder="07X XXX XXXX"
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (err) setErr("");
+                  }}
+                  autoComplete="off"
+                />
+              </div>
+            )}
 
             {mode === "login" && (isAdminIdentifier || secretAdminMode) && (
               <div className="pdh-field">
@@ -371,6 +373,7 @@ export default function AuthScreen({ defaultMode = "login" }) {
                   id="pdh-admin-pass"
                   type="password"
                   placeholder="••••••••"
+                  autoComplete="new-password"
                   value={adminPass}
                   onChange={(e) => {
                     setAdminPass(e.target.value);
