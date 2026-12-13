@@ -164,9 +164,12 @@ export default function Dash() {
     );
   }
 
-  const getPayStatus = (fid) =>
-    (S.pays.filter((p) => p.uid === currentMe.id && p.fid === fid).pop() || {})
-      .status || "none";
+  const getPayStatus = (fid) => {
+    const matches = S.pays.filter((p) => p.uid === currentMe.id && p.fid === fid);
+    if (matches.some((p) => p.status === "approved")) return "approved";
+    if (matches.some((p) => p.status === "pending")) return "pending";
+    return (matches[matches.length - 1] || {}).status || "none";
+  };
 
   const activeFolder =
     gradeFolders.find((f) => f.id === selectedFolderId) || gradeFolders[0] || null;

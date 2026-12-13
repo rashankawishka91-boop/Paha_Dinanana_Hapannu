@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useApp, uid, readFile, MONTH_OPTIONS } from "../../lib/Provider";
-import { deleteSupabaseUser } from "../../lib/supabase";
+import { deleteSupabaseUser, updateSupabasePayStatus } from "../../lib/supabase";
 import VideoPlayer from "../../components/VideoPlayer";
 
 const WEEK_OPTIONS = [
@@ -301,6 +301,7 @@ export default function Admin() {
       const p = s.pays.find((x) => x.id === payId);
       if (p) p.status = status;
     });
+    updateSupabasePayStatus(payId, status);
     if (viewSlip?.id === payId) setViewSlip(null);
   };
 
