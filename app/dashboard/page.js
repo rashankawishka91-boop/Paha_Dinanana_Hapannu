@@ -424,6 +424,18 @@ export default function Dash() {
             })}
           </nav>
 
+          {/* Circular AI Tutor Image Button (visible on both mobile rail & desktop sidebar) */}
+          <div className="pdh-ai-rail-wrap">
+            <Link
+              href="/ai-tutor"
+              className="pdh-ai-avatar-btn"
+              title={isSi ? "190+ AI සහයක" : "190+ AI Tutor"}
+              aria-label={isSi ? "190+ AI සහයක" : "190+ AI Tutor"}
+            >
+              <img src="/teacher-face.jpg" alt="AI Tutor" />
+            </Link>
+          </div>
+
           {/* Desktop Bottom Sidebar Links */}
           <div className="pdh-side-footer">
             <button
@@ -437,14 +449,6 @@ export default function Dash() {
               </svg>
               <span>{isSi ? "මගේ ගිණුම (My Profile)" : "My Profile"}</span>
             </button>
-            <Link href="/ai-tutor" className="pdh-side-link">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2a4 4 0 0 1 4 4v2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2V6a4 4 0 0 1 4-4z" />
-                <circle cx="9" cy="14" r="1" />
-                <circle cx="15" cy="14" r="1" />
-              </svg>
-              <span>{isSi ? "190+ AI සහයක" : "AI Tutor"}</span>
-            </Link>
             <a
               href={whatsappUrl}
               target="_blank"
@@ -927,6 +931,37 @@ export default function Dash() {
           font-size: 0.76rem;
           font-weight: 700;
         }
+        .pdh-ai-rail-wrap {
+          margin-top: auto;
+          padding-top: 12px;
+          display: flex;
+          justify-content: center;
+        }
+        :global(.pdh-ai-avatar-btn) {
+          width: 44px;
+          height: 44px;
+          border-radius: 9999px;
+          overflow: hidden;
+          border: 2px solid rgba(255, 255, 255, 0.85);
+          background: #ffffff;
+          display: block;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+          cursor: pointer;
+        }
+        :global(.pdh-ai-avatar-btn img) {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+        :global(.pdh-ai-avatar-btn:hover),
+        :global(.pdh-ai-avatar-btn:active),
+        :global(.pdh-ai-avatar-btn:focus-visible) {
+          transform: scale(1.22);
+          border-color: #ffffff;
+          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(255, 255, 255, 0.25);
+        }
         .pdh-main {
           flex: 1;
           min-width: 0;
@@ -1339,8 +1374,16 @@ export default function Dash() {
             font-size: 0.72rem;
             opacity: 0.82;
           }
+          .pdh-ai-rail-wrap {
+            justify-content: flex-start;
+            padding: 14px 10px 6px;
+          }
+          :global(.pdh-ai-avatar-btn) {
+            width: 52px;
+            height: 52px;
+          }
           .pdh-side-footer {
-            margin-top: auto;
+            margin-top: 8px;
             padding-top: 14px;
             border-top: 1px solid rgba(255, 255, 255, 0.16);
             display: flex;
