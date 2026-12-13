@@ -133,7 +133,13 @@ export default function Dash() {
   const gradeFolders = (S.folders || [])
     .filter((f) => Number(f.grade || 5) === Number(selectedGrade))
     .slice()
-    .sort((a, b) => getMonthSortValue(b.month) - getMonthSortValue(a.month));
+    .sort((a, b) => {
+      const diff = getMonthSortValue(b.month) - getMonthSortValue(a.month);
+      if (diff !== 0) return diff;
+      const aSpec = a.category === "විභව්‍යතාමාන පන්තිය" ? 1 : 0;
+      const bSpec = b.category === "විභව්‍යතාමාන පන්තිය" ? 1 : 0;
+      return aSpec - bSpec;
+    });
 
   // Pick initial active folder cleanly (real calendar current month first, else newest at top)
   useEffect(() => {
@@ -429,11 +435,20 @@ export default function Dash() {
                     <LockIcon unlocked={unlocked} />
                   </span>
                   <span className="pdh-month-text-desktop">
-                    <span className="pdh-month-name">{f.month}</span>
+                    <span className="pdh-month-name">
+                      {f.month}
+                      {f.category === "විභව්‍යතාමාන පන්තිය" && (
+                        <span style={{ display: "block", fontSize: "0.72rem", opacity: 0.9, fontWeight: 700 }}>
+                          ⭐ විභව්‍යතාමාන · රු. {f.price || 1500}
+                        </span>
+                      )}
+                    </span>
                     <span className="pdh-month-status">{statusLabel}</span>
                   </span>
                   <span className="pdh-month-text-mobile">
-                    {getShortMonthLabel(f.month, isSi)}
+                    {f.category === "විභව්‍යතාමාන පන්තිය"
+                      ? `⭐ ${getShortMonthLabel(f.month, isSi)}`
+                      : getShortMonthLabel(f.month, isSi)}
                   </span>
                 </button>
               );
@@ -487,7 +502,11 @@ export default function Dash() {
           <div className="pdh-desktop-header">
             <div>
               <h1 className="pdh-page-title">
-                {isSi
+                {activeFolder?.category === "විභව්‍යතාමාන පන්තිය"
+                  ? isSi
+                    ? `⭐ විභව්‍යතාමාන පන්තිය – ${selectedGrade} ශ්‍රේණිය`
+                    : `⭐ Aptitude Class – Grade ${selectedGrade}`
+                  : isSi
                   ? `190+ පේපර් පන්තිය – ${selectedGrade} ශ්‍රේණිය`
                   : `190+ Paper Class – Grade ${selectedGrade}`}
               </h1>

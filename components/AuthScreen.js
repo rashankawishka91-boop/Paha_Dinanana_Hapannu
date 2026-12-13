@@ -30,12 +30,19 @@ export default function AuthScreen({ defaultMode = "login" }) {
   const [otpCode, setOtpCode] = useState("");
   const [otpToken, setOtpToken] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [otpExpiresIn, setOtpExpiresIn] = useState(0);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
     const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [resendCooldown]);
+
+  useEffect(() => {
+    if (otpStep !== "otp" || otpExpiresIn <= 0) return;
+    const t = setTimeout(() => setOtpExpiresIn((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [otpStep, otpExpiresIn]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -110,6 +117,7 @@ export default function AuthScreen({ defaultMode = "login" }) {
       setOtpCode("");
       setOtpStep("otp");
       setResendCooldown(30);
+      setOtpExpiresIn(Number(data.expiresIn) || 300);
       return true;
     } catch {
       setErr(
@@ -413,11 +421,19 @@ export default function AuthScreen({ defaultMode = "login" }) {
                 >
                   {isSi ? (
                     <>
-                      <strong>{phone}</strong> වෙත SMS මඟින් එවූ ඉලක්කම් 6ක <strong>OTP කේතය</strong> ඇතුළත් කරන්න.
+                      <strong>{phone}</strong> වෙත SMS මඟින් එවූ ඉලක්කම් 6ක <strong>OTP කේතය</strong> ඇතුළත් කරන්න.{" "}
+                      <span style={{ color: "#7a1c24", fontWeight: 700 }}>
+                        (වලංගු කාලය: {Math.floor(otpExpiresIn / 60)}:
+                        {String(otpExpiresIn % 60).padStart(2, "0")})
+                      </span>
                     </>
                   ) : (
                     <>
-                      Enter the 6-digit <strong>OTP code</strong> sent via SMS to <strong>{phone}</strong>.
+                      Enter the 6-digit <strong>OTP code</strong> sent via SMS to <strong>{phone}</strong>.{" "}
+                      <span style={{ color: "#7a1c24", fontWeight: 700 }}>
+                        (Valid for {Math.floor(otpExpiresIn / 60)}:
+                        {String(otpExpiresIn % 60).padStart(2, "0")})
+                      </span>
                     </>
                   )}
                 </div>

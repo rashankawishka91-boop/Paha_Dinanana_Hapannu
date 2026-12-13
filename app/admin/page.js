@@ -60,6 +60,7 @@ export default function Admin() {
   const [mf, setMf] = useState({
     grade: 5,
     month: "2026 දෙසැම්බර්",
+    category: "පේපර් පන්තිය",
     price: "1000",
     zoomUrl: "",
     zoomSchedule: "",
@@ -182,6 +183,7 @@ export default function Admin() {
     setMf({
       grade: gradeFilter,
       month: MONTH_OPTIONS[0] || "2026 දෙසැම්බර්",
+      category: "පේපර් පන්තිය",
       price: gradeFilter === 3 ? "800" : "1000",
       zoomUrl: "",
       zoomSchedule: "",
@@ -196,6 +198,7 @@ export default function Admin() {
     setMf({
       grade: Number(f.grade || 5),
       month: f.month || "",
+      category: f.category || "පේපර් පන්තිය",
       price: String(f.price || 1000),
       zoomUrl: f.zoomUrl || f.zoom_url || "",
       zoomSchedule: f.zoomSchedule || f.zoom_schedule || "",
@@ -209,6 +212,7 @@ export default function Admin() {
     e.preventDefault();
     if (!mf.month.trim()) return;
     const gNum = Number(mf.grade) || 5;
+    const cat = mf.category || "පේපර් පන්තිය";
     update((s) => {
       if (mf.isCurrentMonth) {
         s.folders.forEach((x) => {
@@ -223,7 +227,8 @@ export default function Admin() {
         if (target) {
           target.grade = gNum;
           target.month = mf.month.trim();
-          target.name = `${mf.month.trim()} පන්තිය (${gNum} ශ්‍රේණිය)`;
+          target.category = cat;
+          target.name = `${mf.month.trim()} · ${cat} (${gNum} ශ්‍රේණිය)`;
           target.price = Number(mf.price) || 1000;
           target.zoomUrl = mf.zoomUrl.trim();
           target.zoom_url = mf.zoomUrl.trim();
@@ -239,8 +244,8 @@ export default function Admin() {
           id: uid(),
           grade: gNum,
           month: mf.month.trim(),
-          name: `${mf.month.trim()} පන්තිය (${gNum} ශ්‍රේණිය)`,
-          category: "පේපර් පන්තිය",
+          name: `${mf.month.trim()} · ${cat} (${gNum} ශ්‍රේණිය)`,
+          category: cat,
           price: Number(mf.price) || 1000,
           zoomUrl: mf.zoomUrl.trim(),
           zoom_url: mf.zoomUrl.trim(),
@@ -580,6 +585,14 @@ export default function Admin() {
                       <div>
                         <div style={{ fontWeight: 800, fontSize: "0.98rem", color: "#7a1c24" }}>
                           {f.month}
+                          {f.category === "විභව්‍යතාමාන පන්තිය" && (
+                            <span
+                              className="pdh-adm-tag"
+                              style={{ marginLeft: "8px", background: "#fef3c7", color: "#92400e" }}
+                            >
+                              ⭐ විභව්‍යතාමාන
+                            </span>
+                          )}
                           {isCurr && (
                             <span className="pdh-adm-tag" style={{ marginLeft: "8px" }}>
                               {isSi ? "වත්මන් මාසය" : "Current"}
@@ -587,7 +600,7 @@ export default function Admin() {
                           )}
                         </div>
                         <div style={{ fontSize: "0.82rem", color: "#6e6568", marginTop: "3px" }}>
-                          රු. {f.price || 1000} · {f.zoomSchedule || f.zoom_schedule || (isSi ? "කාලසටහන නැත" : "No schedule")}
+                          රු. {f.price || 1000} · {f.category || "පේපර් පන්තිය"}
                         </div>
                       </div>
                       <div style={{ display: "flex", gap: "8px" }}>
@@ -627,7 +640,7 @@ export default function Admin() {
                     <select value={selectedFid} onChange={(e) => setSelectedFid(e.target.value)}>
                       {gradeFolders.map((f) => (
                         <option key={f.id} value={f.id}>
-                          {f.month}
+                          {f.month} {f.category === "විභව්‍යතාමාන පන්තිය" ? "— ⭐ විභව්‍යතාමාන පන්තිය" : ""}
                         </option>
                       ))}
                     </select>
@@ -1039,6 +1052,33 @@ export default function Admin() {
                     required
                   />
                 </div>
+              </div>
+
+              <div className="pdh-adm-field">
+                <label>{isSi ? "පන්ති වර්ගය (Class Type)" : "Class Type"}</label>
+                <select
+                  value={mf.category}
+                  onChange={(e) => {
+                    const cat = e.target.value;
+                    setMf((p) => ({
+                      ...p,
+                      category: cat,
+                      price:
+                        cat === "විභව්‍යතාමාන පන්තිය"
+                          ? "1500"
+                          : Number(p.grade) === 3
+                          ? "800"
+                          : "1000",
+                    }));
+                  }}
+                >
+                  <option value="පේපර් පන්තිය">
+                    {isSi ? "පේපර් පන්තිය (සාමාන්‍ය · රු. 1,000)" : "Paper Class (Normal · Rs. 1,000)"}
+                  </option>
+                  <option value="විභව්‍යතාමාන පන්තිය">
+                    {isSi ? "⭐ විභව්‍යතාමාන පන්තිය (රු. 1,500)" : "⭐ Vibhavyathamana Class (Rs. 1,500)"}
+                  </option>
+                </select>
               </div>
 
               <div className="pdh-adm-field">
