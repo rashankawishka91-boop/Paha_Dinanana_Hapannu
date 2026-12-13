@@ -816,7 +816,7 @@ export default function AuthScreen({ defaultMode = "login" }) {
             flex-direction: row;
           }
           .pdh-auth-hero {
-            width: 50%;
+            width: 58%;
             min-height: 100vh;
             padding: 32px 48px 56px;
           }
@@ -842,9 +842,9 @@ export default function AuthScreen({ defaultMode = "login" }) {
             font-size: 1.05rem;
           }
           .pdh-auth-panel {
-            width: 50%;
+            width: 42%;
             align-items: center;
-            padding: 48px;
+            padding: 40px;
           }
           .pdh-brand-lockup {
             flex-direction: column;
