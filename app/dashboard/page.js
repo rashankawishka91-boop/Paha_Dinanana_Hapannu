@@ -623,6 +623,111 @@ export default function Dash() {
                 </button>
               </section>
 
+              {/* Approved-only WhatsApp Group Join Banner (hidden until payment is approved) */}
+              {isUnlocked && (() => {
+                const userApproved = (S.pays || []).filter(
+                  (p) => p.uid === currentMe.id && p.status === "approved"
+                );
+                const hasBundle = userApproved.some((p) =>
+                  String(p.date || "").includes("පන්ති 2ම")
+                );
+                const hasNormalApproved =
+                  hasBundle ||
+                  userApproved.some((p) => {
+                    const fl = (S.folders || []).find((f) => f.id === p.fid);
+                    return (
+                      Number(fl?.grade || 5) === Number(selectedGrade) &&
+                      fl?.category !== "විභව්‍යතාමාන පන්තිය"
+                    );
+                  });
+                const hasVibApproved =
+                  hasBundle ||
+                  userApproved.some((p) => {
+                    const fl = (S.folders || []).find((f) => f.id === p.fid);
+                    return (
+                      Number(fl?.grade || 5) === Number(selectedGrade) &&
+                      fl?.category === "විභව්‍යතාමාන පන්තිය"
+                    );
+                  });
+
+                const waButtons = [];
+                if (selectedGrade === 3 && S.set?.waGroupG3) {
+                  waButtons.push({
+                    label: isSi
+                      ? "3 ශ්‍රේණිය WhatsApp සමූහයට එක්වන්න"
+                      : "Join Grade 3 WhatsApp Group",
+                    url: S.set.waGroupG3,
+                  });
+                } else if (selectedGrade === 4 || selectedGrade === 5) {
+                  const normalUrl =
+                    selectedGrade === 4 ? S.set?.waGroupG4 : S.set?.waGroupG5;
+                  const vibUrl =
+                    selectedGrade === 4 ? S.set?.waGroupG4Vib : S.set?.waGroupG5Vib;
+                  if (hasNormalApproved && normalUrl) {
+                    waButtons.push({
+                      label: isSi
+                        ? `${selectedGrade} ශ්‍රේණිය පේපර් පන්තිය WhatsApp සමූහය`
+                        : `Grade ${selectedGrade} Paper Class WhatsApp`,
+                      url: normalUrl,
+                    });
+                  }
+                  if (hasVibApproved && vibUrl) {
+                    waButtons.push({
+                      label: isSi
+                        ? `⭐ ${selectedGrade} ශ්‍රේණිය විභව්‍යතාමාන WhatsApp සමූහය`
+                        : `⭐ Grade ${selectedGrade} Vibhavyathamana WhatsApp`,
+                      url: vibUrl,
+                    });
+                  }
+                }
+
+                if (waButtons.length === 0) return null;
+                return (
+                  <div
+                    style={{
+                      background: "#ecfdf5",
+                      border: "1px solid #a7f3d0",
+                      borderRadius: "16px",
+                      padding: "14px 16px",
+                      marginBottom: "18px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      flexWrap: "wrap",
+                      gap: "10px",
+                    }}
+                  >
+                    <div style={{ fontSize: "0.88rem", fontWeight: 800, color: "#065f46" }}>
+                      💬 {isSi ? "ඔබගේ පන්ති WhatsApp සමූහයට එක්වන්න:" : "Join your class WhatsApp group:"}
+                    </div>
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                      {waButtons.map((btn, idx) => (
+                        <a
+                          key={idx}
+                          href={btn.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            background: "#16a34a",
+                            color: "#ffffff",
+                            textDecoration: "none",
+                            borderRadius: "9999px",
+                            padding: "8px 16px",
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                          }}
+                        >
+                          💬 {btn.label}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Week 1-4 & Special Class Filter Pills */}
               <div className="pdh-week-pills" role="tablist" aria-label="Filter by week">
                 {[

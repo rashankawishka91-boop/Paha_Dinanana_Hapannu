@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useApp, uid, readFile, MONTH_OPTIONS, isRealCurrentMonth } from "../../lib/Provider";
 import { deleteSupabaseUser, updateSupabasePayStatus, deleteSupabaseFolder, deleteSupabaseItem } from "../../lib/supabase";
@@ -90,12 +90,19 @@ export default function Admin() {
     smsGatewayUrl: "https://www.traccar.org/sms/",
     smsApiKey:
       "cZSDTOYuSESgtZuHOKgtkU:APA91bH6knVZcDsCNMwEf3D0M74Hq-rpyLTZc6MYcNW8GtXA-nSxmmMaWbH3N0rcAvCfjsUg8TKh6cDhy2f81YT64_oDX1gBjJIR4tqdfRd4eTfc11qCqWg",
+    waGroupG3: "",
+    waGroupG4: "",
+    waGroupG4Vib: "",
+    waGroupG5: "",
+    waGroupG5Vib: "",
     newAdminPass: "",
   });
   const [settingsMsg, setSettingsMsg] = useState("");
+  const settingsInitRef = useRef(false);
 
   useEffect(() => {
-    if (ready && S.set) {
+    if (ready && S.set && !settingsInitRef.current) {
+      settingsInitRef.current = true;
       setSettingsForm((p) => ({
         ...p,
         name: S.set.name || "පහ දිනන හපන්නු",
@@ -105,6 +112,11 @@ export default function Admin() {
         smsApiKey:
           S.set.smsApiKey ||
           "cZSDTOYuSESgtZuHOKgtkU:APA91bH6knVZcDsCNMwEf3D0M74Hq-rpyLTZc6MYcNW8GtXA-nSxmmMaWbH3N0rcAvCfjsUg8TKh6cDhy2f81YT64_oDX1gBjJIR4tqdfRd4eTfc11qCqWg",
+        waGroupG3: S.set.waGroupG3 || "",
+        waGroupG4: S.set.waGroupG4 || "",
+        waGroupG4Vib: S.set.waGroupG4Vib || "",
+        waGroupG5: S.set.waGroupG5 || "",
+        waGroupG5Vib: S.set.waGroupG5Vib || "",
       }));
     }
   }, [ready, S.set]);
@@ -372,6 +384,11 @@ export default function Admin() {
         bank: settingsForm.bank.trim(),
         smsGatewayUrl: settingsForm.smsGatewayUrl.trim(),
         smsApiKey: settingsForm.smsApiKey.trim(),
+        waGroupG3: settingsForm.waGroupG3.trim(),
+        waGroupG4: settingsForm.waGroupG4.trim(),
+        waGroupG4Vib: settingsForm.waGroupG4Vib.trim(),
+        waGroupG5: settingsForm.waGroupG5.trim(),
+        waGroupG5Vib: settingsForm.waGroupG5Vib.trim(),
       };
       if (settingsForm.newAdminPass.trim()) {
         const adm = s.users.find((u) => u.admin);
@@ -1138,6 +1155,75 @@ export default function Admin() {
                         value={settingsForm.smsApiKey}
                         onChange={(e) => setSettingsForm((p) => ({ ...p, smsApiKey: e.target.value }))}
                       />
+                    </div>
+                  </div>
+
+                  {/* WhatsApp Group Links per Grade & Class */}
+                  <div
+                    style={{
+                      background: "#ffffff",
+                      border: "1px solid #eedadf",
+                      borderRadius: "14px",
+                      padding: "14px",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "10px",
+                    }}
+                  >
+                    <div style={{ fontWeight: 800, fontSize: "0.9rem", color: "#7a1c24" }}>
+                      💬 {isSi ? "WhatsApp සමූහ සබැඳි (ගෙවීම් අනුමත සිසුන්ට පමණක් පෙනේ)" : "WhatsApp Group Links (Paid Students Only)"}
+                    </div>
+
+                    <div className="pdh-adm-field">
+                      <label>{isSi ? "3 ශ්‍රේණිය — සාමාන්‍ය පන්තිය WhatsApp Link" : "Grade 3 Normal WhatsApp Link"}</label>
+                      <input
+                        type="url"
+                        placeholder="https://chat.whatsapp.com/..."
+                        value={settingsForm.waGroupG3}
+                        onChange={(e) => setSettingsForm((p) => ({ ...p, waGroupG3: e.target.value }))}
+                      />
+                    </div>
+
+                    <div className="pdh-adm-grid2">
+                      <div className="pdh-adm-field">
+                        <label>{isSi ? "4 ශ්‍රේණිය — සාමාන්‍ය පන්තිය Link" : "Grade 4 Normal WhatsApp Link"}</label>
+                        <input
+                          type="url"
+                          placeholder="https://chat.whatsapp.com/..."
+                          value={settingsForm.waGroupG4}
+                          onChange={(e) => setSettingsForm((p) => ({ ...p, waGroupG4: e.target.value }))}
+                        />
+                      </div>
+                      <div className="pdh-adm-field">
+                        <label>{isSi ? "⭐ 4 ශ්‍රේණිය — විභව්‍යතාමාන Link" : "⭐ Grade 4 Vibhavyathamana Link"}</label>
+                        <input
+                          type="url"
+                          placeholder="https://chat.whatsapp.com/..."
+                          value={settingsForm.waGroupG4Vib}
+                          onChange={(e) => setSettingsForm((p) => ({ ...p, waGroupG4Vib: e.target.value }))}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pdh-adm-grid2">
+                      <div className="pdh-adm-field">
+                        <label>{isSi ? "5 ශ්‍රේණිය — සාමාන්‍ය පන්තිය Link" : "Grade 5 Normal WhatsApp Link"}</label>
+                        <input
+                          type="url"
+                          placeholder="https://chat.whatsapp.com/..."
+                          value={settingsForm.waGroupG5}
+                          onChange={(e) => setSettingsForm((p) => ({ ...p, waGroupG5: e.target.value }))}
+                        />
+                      </div>
+                      <div className="pdh-adm-field">
+                        <label>{isSi ? "⭐ 5 ශ්‍රේණිය — විභව්‍යතාමාන Link" : "⭐ Grade 5 Vibhavyathamana Link"}</label>
+                        <input
+                          type="url"
+                          placeholder="https://chat.whatsapp.com/..."
+                          value={settingsForm.waGroupG5Vib}
+                          onChange={(e) => setSettingsForm((p) => ({ ...p, waGroupG5Vib: e.target.value }))}
+                        />
+                      </div>
                     </div>
                   </div>
 
