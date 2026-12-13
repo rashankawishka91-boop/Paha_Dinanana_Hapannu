@@ -47,7 +47,7 @@ export default function Admin() {
   const router = useRouter();
   const isSi = lang === "si";
 
-  const [tab, setTab] = useState("receipts"); // receipts | months | content | students
+  const [tab, setTab] = useState("receipts"); // receipts | months | content | students | settings
   const [gradeFilter, setGradeFilter] = useState(5);
   const [payFilter, setPayFilter] = useState("pending"); // pending | approved | rejected | all
   const [studentSearch, setStudentSearch] = useState("");
@@ -81,6 +81,24 @@ export default function Admin() {
     schedule: "",
   });
   const [contentMsg, setContentMsg] = useState("");
+  const [settingsForm, setSettingsForm] = useState({
+    name: "",
+    hotline: "",
+    bank: "",
+    newAdminPass: "",
+  });
+  const [settingsMsg, setSettingsMsg] = useState("");
+
+  useEffect(() => {
+    if (ready && S.set) {
+      setSettingsForm((p) => ({
+        ...p,
+        name: S.set.name || "පහ දිනන හපන්නු",
+        hotline: S.set.hotline || "0705 771 778",
+        bank: S.set.bank || "",
+      }));
+    }
+  }, [ready, S.set]);
 
   // Admin verification
   useEffect(() => {
@@ -316,6 +334,25 @@ export default function Admin() {
     });
   };
 
+  const saveSettings = (e) => {
+    e.preventDefault();
+    update((s) => {
+      s.set = {
+        ...(s.set || {}),
+        name: settingsForm.name.trim() || "පහ දිනන හපන්නු",
+        hotline: settingsForm.hotline.trim() || "0705 771 778",
+        bank: settingsForm.bank.trim(),
+      };
+      if (settingsForm.newAdminPass.trim()) {
+        const adm = s.users.find((u) => u.admin);
+        if (adm) adm.pass = settingsForm.newAdminPass.trim();
+      }
+    });
+    setSettingsForm((p) => ({ ...p, newAdminPass: "" }));
+    setSettingsMsg(isSi ? "සැකසුම් සුරකින ලදී ✓" : "Settings saved ✓");
+    setTimeout(() => setSettingsMsg(""), 2500);
+  };
+
   const handleLogout = () => {
     login(null);
     router.replace("/login");
@@ -383,6 +420,13 @@ export default function Admin() {
             >
               <span>👨‍🎓 {isSi ? "සිසුන් (ශ්‍රේණි අනුව)" : "Students"}</span>
             </button>
+            <button
+              type="button"
+              className={`pdh-adm-nav-btn ${tab === "settings" ? "active" : ""}`}
+              onClick={() => setTab("settings")}
+            >
+              <span>⚙️ {isSi ? "සැකසුම් (Settings)" : "Settings"}</span>
+            </button>
           </nav>
 
           <div className="pdh-adm-side-foot">
@@ -398,7 +442,7 @@ export default function Admin() {
         {/* White Main Canvas */}
         <main className="pdh-adm-main">
           {/* Grade Switcher Bar for Months, Content & Students */}
-          {tab !== "receipts" && (
+          {tab !== "receipts" && tab !== "settings" && (
             <div className="pdh-adm-topbar">
               <div className="pdh-adm-grade-tabs">
                 {[5, 4, 3].map((g) => (
@@ -858,6 +902,77 @@ export default function Admin() {
                   })}
                 </div>
               )}
+            </section>
+          )}
+
+          {/* TAB 5: SETTINGS */}
+          {tab === "settings" && (
+            <section>
+              <h1 className="pdh-adm-h1" style={{ marginBottom: "14px" }}>
+                {isSi ? "පද්ධති සැකසුම් (Settings)" : "System Settings"}
+              </h1>
+
+              <div className="pdh-adm-form-card" style={{ maxWidth: "640px" }}>
+                <form onSubmit={saveSettings} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                  <div className="pdh-adm-grid2">
+                    <div className="pdh-adm-field">
+                      <label>{isSi ? "පන්තියේ නම (Class Name)" : "Class Name"}</label>
+                      <input
+                        type="text"
+                        value={settingsForm.name}
+                        onChange={(e) => setSettingsForm((p) => ({ ...p, name: e.target.value }))}
+                        required
+                      />
+                    </div>
+                    <div className="pdh-adm-field">
+                      <label>{isSi ? "WhatsApp / Hotline අංකය" : "WhatsApp / Hotline"}</label>
+                      <input
+                        type="text"
+                        placeholder="0705 771 778"
+                        value={settingsForm.hotline}
+                        onChange={(e) => setSettingsForm((p) => ({ ...p, hotline: e.target.value }))}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pdh-adm-field">
+                    <label>{isSi ? "බැංකු ගිණුම් විස්තර (Bank Details)" : "Bank Details"}</label>
+                    <textarea
+                      rows={4}
+                      placeholder={isSi ? "බැංකුව, ගිණුම් අංකය, ශාඛාව, නම..." : "Bank name, account number, branch..."}
+                      value={settingsForm.bank}
+                      onChange={(e) => setSettingsForm((p) => ({ ...p, bank: e.target.value }))}
+                      required
+                    />
+                  </div>
+
+                  <div className="pdh-adm-field">
+                    <label>
+                      {isSi
+                        ? "නව පාලක මුරපදය (වෙනස් කිරීමට අවශ්‍ය නම් පමණක්)"
+                        : "New Admin Password (leave blank to keep current)"}
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="••••••••"
+                      value={settingsForm.newAdminPass}
+                      onChange={(e) => setSettingsForm((p) => ({ ...p, newAdminPass: e.target.value }))}
+                    />
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                    <button type="submit" className="pdh-adm-btn-primary">
+                      💾 {isSi ? "සැකසුම් සුරකින්න (Save Settings)" : "Save Settings"}
+                    </button>
+                    {settingsMsg && (
+                      <span style={{ color: "#15803d", fontWeight: 700, fontSize: "0.88rem" }}>
+                        {settingsMsg}
+                      </span>
+                    )}
+                  </div>
+                </form>
+              </div>
             </section>
           )}
         </main>
