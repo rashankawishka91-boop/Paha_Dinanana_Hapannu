@@ -273,6 +273,9 @@ export default function AuthScreen({ defaultMode = "login" }) {
               className={`pdh-auth-tab ${mode === "signup" ? "active" : ""}`}
               onClick={() => {
                 setMode("signup");
+                setSecretAdminMode(false);
+                if (phone.trim().toLowerCase() === "admin") setPhone("");
+                setAdminPass("");
                 setErr("");
               }}
             >
@@ -338,9 +341,35 @@ export default function AuthScreen({ defaultMode = "login" }) {
 
             {mode === "login" && (isAdminIdentifier || secretAdminMode) && (
               <div className="pdh-field">
-                <label htmlFor="pdh-admin-pass">
-                  {isSi ? "පාලක මුරපදය (Admin Password)" : "Admin Password"}
-                </label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <label htmlFor="pdh-admin-pass">
+                    {isSi ? "පාලක මුරපදය (Admin Password)" : "Admin Password"}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSecretAdminMode(false);
+                      setPhone("");
+                      setAdminPass("");
+                      setErr("");
+                      if (typeof window !== "undefined" && window.location.search.includes("role=admin")) {
+                        router.replace("/login");
+                      }
+                    }}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#7a1c24",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      textDecoration: "underline",
+                      padding: 0,
+                    }}
+                  >
+                    {isSi ? "← සිසු පිවිසුමට" : "← Student Login"}
+                  </button>
+                </div>
                 <input
                   id="pdh-admin-pass"
                   type="password"
