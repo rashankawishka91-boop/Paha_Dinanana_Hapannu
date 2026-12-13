@@ -10,8 +10,8 @@ export default function Header() {
   const isSi = lang === "si";
   const isLight = theme === "light";
 
-  // New clean Maroon+White UI on /, /login, and /dashboard has its own dedicated navigation
-  if (pathname === "/" || pathname === "/login" || pathname === "/dashboard") {
+  // New clean Maroon+White UI on /, /login, /dashboard, and /admin has its own dedicated navigation
+  if (pathname === "/" || pathname === "/login" || pathname === "/dashboard" || pathname === "/admin") {
     return null;
   }
 
