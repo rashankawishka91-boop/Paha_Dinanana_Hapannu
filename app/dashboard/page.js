@@ -431,10 +431,19 @@ export default function Dash() {
               className="pdh-side-link"
               onClick={() => setShowProfileModal(true)}
             >
-              {isSi ? "මගේ ගිණුම (My Profile)" : "My Profile"}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <span>{isSi ? "මගේ ගිණුම (My Profile)" : "My Profile"}</span>
             </button>
             <Link href="/ai-tutor" className="pdh-side-link">
-              {isSi ? "190+ AI සහයක" : "AI Tutor"}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 2a4 4 0 0 1 4 4v2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2V6a4 4 0 0 1 4-4z" />
+                <circle cx="9" cy="14" r="1" />
+                <circle cx="15" cy="14" r="1" />
+              </svg>
+              <span>{isSi ? "190+ AI සහයක" : "AI Tutor"}</span>
             </Link>
             <a
               href={whatsappUrl}
@@ -442,15 +451,24 @@ export default function Dash() {
               rel="noopener noreferrer"
               className="pdh-side-link"
             >
-              {isSi ? "උදව් (Help)" : "Help"}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+              <span>{isSi ? "උදව් (Help)" : "Help"}</span>
             </a>
             <button
               type="button"
-              className="pdh-side-link"
+              className="pdh-side-link pdh-side-logout"
               onClick={handleLogout}
-              style={{ color: "rgba(255,255,255,0.75)" }}
             >
-              {isSi ? "ඉවත් වන්න (Logout)" : "Logout"}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>{isSi ? "ඉවත් වන්න (Logout)" : "Logout"}</span>
             </button>
           </div>
         </aside>
@@ -1323,25 +1341,38 @@ export default function Dash() {
           }
           .pdh-side-footer {
             margin-top: auto;
-            padding-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.16);
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 4px;
           }
-          .pdh-side-link {
+          :global(.pdh-side-link) {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
             background: transparent;
             border: none;
-            color: rgba(255, 255, 255, 0.9);
+            color: rgba(255, 255, 255, 0.92);
             text-align: left;
-            padding: 8px 10px;
-            font-size: 0.85rem;
+            padding: 9px 12px;
+            font-family: "Figtree", "Noto Sans Sinhala", sans-serif;
+            font-size: 0.86rem;
             font-weight: 600;
+            line-height: 1.25;
             cursor: pointer;
             text-decoration: none;
-            border-radius: 8px;
+            border-radius: 10px;
+            transition: background 0.15s ease, color 0.15s ease;
           }
-          .pdh-side-link:hover {
-            background: rgba(255, 255, 255, 0.1);
+          :global(.pdh-side-link:hover) {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+          }
+          :global(.pdh-side-logout) {
+            color: rgba(255, 255, 255, 0.76);
+            margin-top: 2px;
           }
           .pdh-main {
             padding: 28px 36px 48px;
