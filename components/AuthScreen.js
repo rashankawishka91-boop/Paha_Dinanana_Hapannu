@@ -414,8 +414,8 @@ export default function AuthScreen({ defaultMode = "login" }) {
           overflow: hidden;
           background: #7a1c24;
           color: #ffffff;
-          padding: 20px 24px 36px;
-          min-height: 230px;
+          padding: 14px 20px 22px;
+          min-height: 185px;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
@@ -483,8 +483,8 @@ export default function AuthScreen({ defaultMode = "login" }) {
           position: absolute;
           top: 42%;
           left: 50%;
-          width: 190px;
-          height: 190px;
+          width: 120px;
+          height: 120px;
           transform: translate(-50%, -50%);
           border-radius: 9999px;
           background: radial-gradient(
@@ -499,13 +499,13 @@ export default function AuthScreen({ defaultMode = "login" }) {
         .pdh-hero-circle-logo {
           position: relative;
           z-index: 2;
-          width: 134px;
-          height: 134px;
+          width: 82px;
+          height: 82px;
           border-radius: 9999px;
           overflow: hidden;
-          border: 3px solid rgba(253, 224, 71, 0.85);
+          border: 2.5px solid rgba(253, 224, 71, 0.85);
           background: #ffffff;
-          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 0 26px rgba(251, 191, 36, 0.38);
+          box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35), 0 0 20px rgba(251, 191, 36, 0.38);
           cursor: pointer;
         }
         .pdh-hero-circle-logo img {
@@ -555,8 +555,8 @@ export default function AuthScreen({ defaultMode = "login" }) {
         .pdh-hero-brand-name {
           position: relative;
           z-index: 2;
-          margin-top: 14px;
-          font-size: 1.25rem;
+          margin-top: 8px;
+          font-size: 1.05rem;
           font-weight: 800;
           color: #fde68a;
           letter-spacing: 0.01em;

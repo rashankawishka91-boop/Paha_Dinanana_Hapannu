@@ -518,48 +518,58 @@ export default function AiChatbot() {
     },
   ];
 
+  // Show AI Tutor only when logged in
+  if (!app?.ready || !app?.me) {
+    return null;
+  }
+
   return (
     <>
       {/* Floating circular avatar launcher button when closed */}
       {!isOpen && (
         <button
           type="button"
-          className="chat-float-launcher pdh-ai-circle-fab"
+          className="pdh-ai-circle-fab"
           onClick={() => setIsOpen(true)}
           aria-label="Open 190+ AI Tutor"
           title="190+ AI Tutor සමඟ කතා කරන්න"
+          style={{
+            position: "fixed",
+            bottom: "20px",
+            right: "20px",
+            zIndex: 980,
+            width: "60px",
+            height: "60px",
+            minWidth: "60px",
+            padding: 0,
+            borderRadius: "9999px",
+            border: "3px solid #7a1c24",
+            background: "#ffffff",
+            overflow: "hidden",
+            boxShadow: "0 10px 26px rgba(122, 28, 36, 0.32)",
+            cursor: "pointer",
+            display: "block",
+          }}
         >
-          <img src="/teacher-face.jpg" alt="190+ AI Tutor" />
+          <img
+            src="/teacher-face.jpg"
+            alt="190+ AI Tutor"
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              display: "block",
+              borderRadius: "9999px",
+            }}
+          />
           <style jsx>{`
             .pdh-ai-circle-fab {
-              position: fixed !important;
-              bottom: 20px !important;
-              right: 20px !important;
-              z-index: 980 !important;
-              width: 60px !important;
-              height: 60px !important;
-              min-width: 60px !important;
-              padding: 0 !important;
-              border-radius: 9999px !important;
-              border: 3px solid #7a1c24 !important;
-              background: #ffffff !important;
-              overflow: hidden !important;
-              box-shadow: 0 10px 26px rgba(122, 28, 36, 0.32) !important;
-              cursor: pointer !important;
-              display: block !important;
-              transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease !important;
-            }
-            .pdh-ai-circle-fab img {
-              width: 100% !important;
-              height: 100% !important;
-              object-fit: cover !important;
-              display: block !important;
-              border-radius: 9999px !important;
+              transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
             }
             .pdh-ai-circle-fab:hover,
             .pdh-ai-circle-fab:active,
             .pdh-ai-circle-fab:focus-visible {
-              transform: scale(1.2) !important;
+              transform: scale(1.2);
               box-shadow: 0 14px 32px rgba(122, 28, 36, 0.45), 0 0 0 5px rgba(122, 28, 36, 0.16) !important;
             }
           `}</style>
