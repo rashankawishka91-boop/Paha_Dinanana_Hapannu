@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useApp, uid, readFile, MONTH_OPTIONS } from "../../lib/Provider";
+import { useApp, uid, readFile, MONTH_OPTIONS, isRealCurrentMonth } from "../../lib/Provider";
 import { deleteSupabaseUser, updateSupabasePayStatus, deleteSupabaseFolder, deleteSupabaseItem } from "../../lib/supabase";
 import VideoPlayer from "../../components/VideoPlayer";
 
@@ -130,6 +130,7 @@ export default function Admin() {
     }
     if (!selectedFid || !gradeFolders.some((f) => f.id === selectedFid)) {
       const curr =
+        gradeFolders.find((f) => isRealCurrentMonth(f.month)) ||
         gradeFolders.find((f) => f.isCurrentMonth || f.is_current_month) ||
         gradeFolders[gradeFolders.length - 1];
       setSelectedFid(curr.id);
@@ -563,12 +564,14 @@ export default function Admin() {
                 </div>
               ) : (
                 <div className="pdh-adm-list">
-                  {gradeFolders.map((f) => (
+                  {gradeFolders.map((f) => {
+                    const isCurr = isRealCurrentMonth(f.month);
+                    return (
                     <div key={f.id} className="pdh-adm-card-row">
                       <div>
                         <div style={{ fontWeight: 800, fontSize: "0.98rem", color: "#7a1c24" }}>
                           {f.month}
-                          {(f.isCurrentMonth || f.is_current_month) && (
+                          {isCurr && (
                             <span className="pdh-adm-tag" style={{ marginLeft: "8px" }}>
                               {isSi ? "වත්මන් මාසය" : "Current"}
                             </span>
@@ -587,7 +590,8 @@ export default function Admin() {
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>

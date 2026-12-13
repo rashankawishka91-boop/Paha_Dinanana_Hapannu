@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useApp, uid, readFile, getYoutubeEmbedUrl } from "../../lib/Provider";
+import { useApp, uid, readFile, getYoutubeEmbedUrl, isRealCurrentMonth } from "../../lib/Provider";
 import VideoPlayer from "../../components/VideoPlayer";
 
 function getShortMonthLabel(monthStr, isSi) {
@@ -141,8 +141,9 @@ export default function Dash() {
       return;
     }
     const currentMonth =
+      gradeFolders.find((f) => isRealCurrentMonth(f.month)) ||
       gradeFolders.find((f) => f.isCurrentMonth || f.is_current_month) ||
-      gradeFolders[0];
+      gradeFolders[gradeFolders.length - 1];
     setSelectedFolderId(currentMonth.id);
   }, [selectedGrade, gradeFolders, selectedFolderId]);
 
