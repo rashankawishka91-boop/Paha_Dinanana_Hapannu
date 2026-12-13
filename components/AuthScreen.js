@@ -21,12 +21,19 @@ export default function AuthScreen({ defaultMode = "login" }) {
   const [adminPass, setAdminPass] = useState("");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
+  const [logoTaps, setLogoTaps] = useState(0);
+  const [secretAdminMode, setSecretAdminMode] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       if (params.get("mode") === "reg" || params.get("mode") === "signup") {
         setMode("signup");
+      }
+      if (params.get("role") === "admin") {
+        setMode("login");
+        setPhone("admin");
+        setSecretAdminMode(true);
       }
     }
   }, []);
@@ -195,7 +202,21 @@ export default function AuthScreen({ defaultMode = "login" }) {
         <div className="pdh-auth-card">
           {/* Brand Logo + Title */}
           <div className="pdh-brand-lockup">
-            <div className="pdh-brand-badge">
+            <div
+              className="pdh-brand-badge"
+              onClick={() => {
+                const next = logoTaps + 1;
+                if (next >= 5) {
+                  setLogoTaps(0);
+                  setMode("login");
+                  setPhone("admin");
+                  setSecretAdminMode(true);
+                  setErr("");
+                } else {
+                  setLogoTaps(next);
+                }
+              }}
+            >
               <img src={S.set?.logo || "/logo.jpg"} alt="පහ දිනන හපන්නු" />
             </div>
             <div className="pdh-brand-title">
@@ -287,7 +308,7 @@ export default function AuthScreen({ defaultMode = "login" }) {
               />
             </div>
 
-            {mode === "login" && isAdminIdentifier && (
+            {mode === "login" && (isAdminIdentifier || secretAdminMode) && (
               <div className="pdh-field">
                 <label htmlFor="pdh-admin-pass">
                   {isSi ? "පාලක මුරපදය (Admin Password)" : "Admin Password"}
@@ -341,26 +362,6 @@ export default function AuthScreen({ defaultMode = "login" }) {
               onClick={() => window.dispatchEvent(new Event("pwa-open-install"))}
             >
               📲 {isSi ? "App එක Phone එකට ගන්න" : "Install Phone App"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("login");
-                setPhone("admin");
-                setAdminPass("");
-                setErr("");
-              }}
-              style={{
-                background: "transparent",
-                border: "none",
-                color: "#9e9497",
-                fontSize: "0.78rem",
-                fontWeight: 600,
-                cursor: "pointer",
-                textDecoration: "underline",
-              }}
-            >
-              {isSi ? "ගුරුතුමා / පාලක පිවිසුම (Admin Login)" : "Admin Login"}
             </button>
           </div>
         </div>
