@@ -275,8 +275,8 @@ export default function AuthScreen({ defaultMode = "login" }) {
               </label>
               <input
                 id="pdh-phone"
-                type="tel"
-                inputMode="tel"
+                type={mode === "login" ? "text" : "tel"}
+                inputMode={mode === "login" ? "text" : "tel"}
                 placeholder="07X XXX XXXX"
                 value={phone}
                 onChange={(e) => {
@@ -341,6 +341,26 @@ export default function AuthScreen({ defaultMode = "login" }) {
               onClick={() => window.dispatchEvent(new Event("pwa-open-install"))}
             >
               📲 {isSi ? "App එක Phone එකට ගන්න" : "Install Phone App"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setPhone("admin");
+                setAdminPass("");
+                setErr("");
+              }}
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "#9e9497",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+                cursor: "pointer",
+                textDecoration: "underline",
+              }}
+            >
+              {isSi ? "ගුරුතුමා / පාලක පිවිසුම (Admin Login)" : "Admin Login"}
             </button>
           </div>
         </div>
