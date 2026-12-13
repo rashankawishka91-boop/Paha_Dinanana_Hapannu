@@ -187,6 +187,53 @@ export default function AuthScreen({ defaultMode = "login" }) {
           </button>
         </div>
 
+        {/* Centered Circular Logo with Flickering Oil Lamp Flame */}
+        <div className="pdh-hero-emblem-wrap">
+          <div className="pdh-lamp-halo" aria-hidden="true" />
+          <div className="pdh-flame-wrap" aria-hidden="true">
+            <svg className="pdh-flame-svg" viewBox="0 0 40 56" fill="none">
+              <defs>
+                <radialGradient id="flameOuter" cx="50%" cy="68%" r="55%">
+                  <stop offset="0%" stopColor="#fff7cc" />
+                  <stop offset="45%" stopColor="#fbbf24" />
+                  <stop offset="85%" stopColor="#ea580c" />
+                  <stop offset="100%" stopColor="rgba(234,88,12,0)" />
+                </radialGradient>
+                <radialGradient id="flameInner" cx="50%" cy="72%" r="45%">
+                  <stop offset="0%" stopColor="#ffffff" />
+                  <stop offset="70%" stopColor="#fde68a" />
+                  <stop offset="100%" stopColor="#f59e0b" />
+                </radialGradient>
+              </defs>
+              <path
+                d="M20 3 C25 14, 34 24, 34 36 C34 45.5, 27.7 52, 20 52 C12.3 52, 6 45.5, 6 36 C6 24, 15 14, 20 3 Z"
+                fill="url(#flameOuter)"
+              />
+              <path
+                d="M20 17 C23 24, 27 30, 27 37 C27 42.5, 23.9 46.5, 20 46.5 C16.1 46.5, 13 42.5, 13 37 C13 30, 17 24, 20 17 Z"
+                fill="url(#flameInner)"
+              />
+            </svg>
+          </div>
+          <div
+            className="pdh-hero-circle-logo"
+            onClick={() => {
+              const next = logoTaps + 1;
+              if (next >= 5) {
+                setLogoTaps(0);
+                setMode("login");
+                setPhone("admin");
+                setSecretAdminMode(true);
+                setErr("");
+              } else {
+                setLogoTaps(next);
+              }
+            }}
+          >
+            <img src={S.set?.logo || "/logo.jpg"} alt="පහ දිනන හපන්නු" />
+          </div>
+        </div>
+
         <div className="pdh-auth-hero-copy">
           <h1>{isSi ? "සාදරයෙන් පිළිගනිමු!" : "Welcome back!"}</h1>
           <p>
@@ -437,8 +484,97 @@ export default function AuthScreen({ defaultMode = "login" }) {
         .pdh-auth-hero-copy {
           position: relative;
           z-index: 2;
-          margin-top: 28px;
+          margin-top: 16px;
           max-width: 420px;
+          text-align: center;
+          align-self: center;
+        }
+        .pdh-hero-emblem-wrap {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          margin: 14px auto 4px;
+        }
+        .pdh-lamp-halo {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: 150px;
+          height: 150px;
+          transform: translate(-50%, -44%);
+          border-radius: 9999px;
+          background: radial-gradient(
+            circle,
+            rgba(253, 224, 71, 0.42) 0%,
+            rgba(245, 158, 11, 0.22) 45%,
+            rgba(245, 158, 11, 0) 72%
+          );
+          animation: lampGlow 2.4s ease-in-out infinite;
+          pointer-events: none;
+        }
+        .pdh-flame-wrap {
+          position: relative;
+          z-index: 3;
+          width: 34px;
+          height: 44px;
+          margin-bottom: -10px;
+          transform-origin: 50% 90%;
+          animation: pahanaFlicker 2.6s ease-in-out infinite;
+          filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.85));
+          pointer-events: none;
+        }
+        .pdh-flame-svg {
+          width: 100%;
+          height: 100%;
+          display: block;
+        }
+        .pdh-hero-circle-logo {
+          position: relative;
+          z-index: 2;
+          width: 96px;
+          height: 96px;
+          border-radius: 9999px;
+          overflow: hidden;
+          border: 3px solid rgba(253, 224, 71, 0.78);
+          background: #ffffff;
+          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), 0 0 22px rgba(251, 191, 36, 0.4);
+        }
+        .pdh-hero-circle-logo img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+          border-radius: 9999px;
+        }
+        @keyframes pahanaFlicker {
+          0% {
+            transform: rotate(-5deg) scale(1, 0.96);
+          }
+          25% {
+            transform: rotate(4deg) scale(0.95, 1.06);
+          }
+          50% {
+            transform: rotate(-3.5deg) scale(1.03, 1.01);
+          }
+          75% {
+            transform: rotate(5.5deg) scale(0.97, 1.08);
+          }
+          100% {
+            transform: rotate(-5deg) scale(1, 0.96);
+          }
+        }
+        @keyframes lampGlow {
+          0%, 100% {
+            opacity: 0.78;
+            transform: translate(-50%, -44%) scale(0.96);
+          }
+          50% {
+            opacity: 1;
+            transform: translate(-50%, -44%) scale(1.1);
+          }
         }
         .pdh-auth-hero-copy h1 {
           margin: 0 0 8px;
@@ -476,7 +612,7 @@ export default function AuthScreen({ defaultMode = "login" }) {
         .pdh-brand-badge {
           width: 54px;
           height: 54px;
-          border-radius: 14px;
+          border-radius: 9999px;
           overflow: hidden;
           background: #7a1c24;
           border: 2px solid #7a1c24;
@@ -666,10 +802,23 @@ export default function AuthScreen({ defaultMode = "login" }) {
             flex-direction: column;
             gap: 10px;
           }
+          .pdh-hero-circle-logo {
+            width: 132px;
+            height: 132px;
+          }
+          .pdh-lamp-halo {
+            width: 210px;
+            height: 210px;
+          }
+          .pdh-flame-wrap {
+            width: 40px;
+            height: 54px;
+            margin-bottom: -12px;
+          }
           .pdh-brand-badge {
             width: 64px;
             height: 64px;
-            border-radius: 16px;
+            border-radius: 9999px;
           }
         }
       `}</style>
