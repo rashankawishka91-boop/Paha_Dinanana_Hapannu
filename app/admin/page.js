@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useApp, uid, readFile, MONTH_OPTIONS, isRealCurrentMonth } from "../../lib/Provider";
-import { deleteSupabaseUser, updateSupabasePayStatus, deleteSupabaseFolder, deleteSupabaseItem } from "../../lib/supabase";
+import { deleteSupabaseUser, updateSupabasePayStatus, deleteSupabaseFolder, deleteSupabaseItem, fetchSupabasePaySlip } from "../../lib/supabase";
 import VideoPlayer from "../../components/VideoPlayer";
 
 const WEEK_OPTIONS = [
@@ -53,7 +53,26 @@ export default function Admin() {
   const [studentSearch, setStudentSearch] = useState("");
   const [studentClassFilter, setStudentClassFilter] = useState("all"); // all | normal | both
   const [viewSlip, setViewSlip] = useState(null);
+  const [loadingSlip, setLoadingSlip] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
+
+  const openSlipViewer = async (p, stUser, folder) => {
+    const meta = {
+      ...p,
+      studentName: stUser?.name || p.uid,
+      studentGrade: Number(stUser?.grade || 5),
+      monthName: folder?.month || p.fid,
+    };
+    setViewSlip(meta);
+    if (!p.slip) {
+      setLoadingSlip(true);
+      const fetched = await fetchSupabasePaySlip(p.id);
+      setLoadingSlip(false);
+      if (fetched) {
+        setViewSlip((prev) => (prev && prev.id === p.id ? { ...prev, slip: fetched } : prev));
+      }
+    }
+  };
 
   // Add/Edit Month form
   const [showMonthModal, setShowMonthModal] = useState(false);
@@ -628,22 +647,13 @@ export default function Admin() {
                         </div>
 
                         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                          {p.slip && (
-                            <button
-                              type="button"
-                              className="pdh-adm-btn-outline"
-                              onClick={() =>
-                                setViewSlip({
-                                  ...p,
-                                  studentName: stUser?.name,
-                                  studentGrade: Number(stUser?.grade || 5),
-                                  monthName: folder?.month,
-                                })
-                              }
-                            >
-                              🖼 {isSi ? "රිසිට්පත බලන්න" : "View Slip"}
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            className="pdh-adm-btn-outline"
+                            onClick={() => openSlipViewer(p, stUser, folder)}
+                          >
+                            🖼 {isSi ? "රිසිට්පත බලන්න" : "View Slip"}
+                          </button>
                           {p.status !== "approved" && (
                             Number(stUser?.grade || 5) === 3 ? (
                               <button
@@ -1448,18 +1458,28 @@ export default function Admin() {
               <h3>{viewSlip.studentName || "Receipt"} · {viewSlip.monthName}</h3>
               <button type="button" onClick={() => setViewSlip(null)}>✕</button>
             </div>
-            <img
-              src={viewSlip.slip}
-              alt="Payment Slip"
-              style={{
-                width: "100%",
-                maxHeight: "65vh",
-                objectFit: "contain",
-                borderRadius: "12px",
-                border: "1px solid #eedadf",
-                marginBottom: "14px",
-              }}
-            />
+            {loadingSlip ? (
+              <div style={{ padding: "40px 20px", textAlign: "center", color: "#7a1c24", fontWeight: 700 }}>
+                {isSi ? "රිසිට්පත් පින්තූරය පූරණය වෙමින්..." : "Loading receipt image..."}
+              </div>
+            ) : viewSlip.slip ? (
+              <img
+                src={viewSlip.slip}
+                alt="Payment Slip"
+                style={{
+                  width: "100%",
+                  maxHeight: "65vh",
+                  objectFit: "contain",
+                  borderRadius: "12px",
+                  border: "1px solid #eedadf",
+                  marginBottom: "14px",
+                }}
+              />
+            ) : (
+              <div style={{ padding: "32px 20px", textAlign: "center", color: "#6e6568", border: "1px dashed #eedadf", borderRadius: "12px", marginBottom: "14px" }}>
+                {isSi ? "මෙම රිසිට්පත සඳහා පින්තූරයක් හමු නොවීය." : "No receipt image found for this payment."}
+              </div>
+            )}
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               {Number(viewSlip.studentGrade || 5) === 3 ? (
                 <button
