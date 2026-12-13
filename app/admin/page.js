@@ -85,6 +85,8 @@ export default function Admin() {
     name: "",
     hotline: "",
     bank: "",
+    smsGatewayUrl: "http://192.168.117.143:8082, http://10.101.247.118:8082",
+    smsApiKey: "15c520a7-375b-41bf-bc5a-b4511e0c866f",
     newAdminPass: "",
   });
   const [settingsMsg, setSettingsMsg] = useState("");
@@ -96,6 +98,10 @@ export default function Admin() {
         name: S.set.name || "පහ දිනන හපන්නු",
         hotline: S.set.hotline || "0705 771 778",
         bank: S.set.bank || "",
+        smsGatewayUrl:
+          S.set.smsGatewayUrl ||
+          "http://192.168.117.143:8082, http://10.101.247.118:8082",
+        smsApiKey: S.set.smsApiKey || "15c520a7-375b-41bf-bc5a-b4511e0c866f",
       }));
     }
   }, [ready, S.set]);
@@ -343,6 +349,8 @@ export default function Admin() {
         name: settingsForm.name.trim() || "පහ දිනන හපන්නු",
         hotline: settingsForm.hotline.trim() || "0705 771 778",
         bank: settingsForm.bank.trim(),
+        smsGatewayUrl: settingsForm.smsGatewayUrl.trim(),
+        smsApiKey: settingsForm.smsApiKey.trim(),
       };
       if (settingsForm.newAdminPass.trim()) {
         const adm = s.users.find((u) => u.admin);
@@ -949,6 +957,27 @@ export default function Admin() {
                       onChange={(e) => setSettingsForm((p) => ({ ...p, bank: e.target.value }))}
                       required
                     />
+                  </div>
+
+                  <div className="pdh-adm-grid2">
+                    <div className="pdh-adm-field">
+                      <label>{isSi ? "Traccar SMS Gateway URL (IP / Tunnel)" : "Traccar SMS Gateway URL(s)"}</label>
+                      <input
+                        type="text"
+                        placeholder="http://192.168.117.143:8082"
+                        value={settingsForm.smsGatewayUrl}
+                        onChange={(e) => setSettingsForm((p) => ({ ...p, smsGatewayUrl: e.target.value }))}
+                      />
+                    </div>
+                    <div className="pdh-adm-field">
+                      <label>{isSi ? "Traccar API Key / Token" : "Traccar API Key"}</label>
+                      <input
+                        type="text"
+                        placeholder="15c520a7-375b-41bf-bc5a-b4511e0c866f"
+                        value={settingsForm.smsApiKey}
+                        onChange={(e) => setSettingsForm((p) => ({ ...p, smsApiKey: e.target.value }))}
+                      />
+                    </div>
                   </div>
 
                   <div className="pdh-adm-field">

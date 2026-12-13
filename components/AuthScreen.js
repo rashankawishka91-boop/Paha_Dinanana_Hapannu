@@ -25,6 +25,18 @@ export default function AuthScreen({ defaultMode = "login" }) {
   const [secretAdminMode, setSecretAdminMode] = useState(false);
   const [heroSlide, setHeroSlide] = useState(0);
 
+  // SMS OTP verification states
+  const [otpStep, setOtpStep] = useState("form"); // "form" | "otp"
+  const [otpCode, setOtpCode] = useState("");
+  const [otpToken, setOtpToken] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendCooldown]);
+
   useEffect(() => {
     const timer = setInterval(() => {
       setHeroSlide((prev) => (prev + 1) % 2);
@@ -70,13 +82,139 @@ export default function AuthScreen({ defaultMode = "login" }) {
 
   const isAdminIdentifier = phone.trim().toLowerCase() === "admin";
 
-  const handleSubmit = (e) => {
+  const sendOtpToPhone = async (rawPhone) => {
+    setLoading(true);
+    setErr("");
+    try {
+      const res = await fetch("/api/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send",
+          phone: rawPhone,
+          gatewayUrl: S.set?.smsGatewayUrl || "",
+          apiKey: S.set?.smsApiKey || "",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setErr(
+          data.error ||
+            (isSi
+              ? "OTP පණිවිඩය යැවීමට නොහැකි විය. Traccar SMS Gateway app එක පරීක්ෂා කරන්න."
+              : "Failed to send OTP via Traccar SMS Gateway.")
+        );
+        return false;
+      }
+      setOtpToken(data.otpToken);
+      setOtpCode("");
+      setOtpStep("otp");
+      setResendCooldown(30);
+      return true;
+    } catch {
+      setErr(
+        isSi
+          ? "සේවාදායකය සමඟ සම්බන්ධ වීමට නොහැකි විය."
+          : "Network error while sending OTP."
+      );
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErr("");
 
     const rawPhone = phone.trim();
     const normPhone = normalizePhone(rawPhone);
 
+    // Admin login support (direct password, no OTP required)
+    if (mode === "login" && (isAdminIdentifier || secretAdminMode)) {
+      const matchedAdmin =
+        (adminPass === "admin123" &&
+          (S.users.find((u) => u.admin) || { id: "admin", admin: true })) ||
+        S.users.find((u) => u.admin && u.pass === adminPass);
+
+      if (!matchedAdmin) {
+        return setErr(isSi ? "මුරපදය වැරදියි." : "Invalid password.");
+      }
+      login(matchedAdmin.id);
+      setLoading(true);
+      router.push("/admin");
+      return;
+    }
+
+    // Step 2: Verify OTP for Sign Up or Login
+    if (otpStep === "otp") {
+      if (otpCode.trim().length < 6) {
+        return setErr(
+          isSi
+            ? "කරුණාකර ඉලක්කම් 6ක OTP කේතය ඇතුළත් කරන්න."
+            : "Please enter the 6-digit OTP code."
+        );
+      }
+      setLoading(true);
+      try {
+        const res = await fetch("/api/otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "verify",
+            phone: normPhone,
+            code: otpCode.trim(),
+            otpToken,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setLoading(false);
+          return setErr(
+            data.error || (isSi ? "OTP කේතය වැරදියි." : "Invalid OTP code.")
+          );
+        }
+
+        if (mode === "signup") {
+          const newUser = {
+            id: uid(),
+            name: name.trim(),
+            phone: normPhone,
+            pass: "1234",
+            grade: Number(grade) || 5,
+            admin: false,
+          };
+          update((s) => {
+            s.users.push(newUser);
+          });
+          login(newUser.id);
+          router.push("/dashboard");
+          return;
+        } else {
+          const foundUser = S.users.find(
+            (u) => normalizePhone(u.phone) === normPhone || u.phone?.trim() === rawPhone
+          );
+          if (!foundUser) {
+            setLoading(false);
+            return setErr(
+              isSi
+                ? "මෙම දුරකථන අංකය හමු නොවීය."
+                : "Phone number not found."
+            );
+          }
+          login(foundUser.id);
+          router.push(foundUser.admin ? "/admin" : "/dashboard");
+          return;
+        }
+      } catch {
+        setLoading(false);
+        return setErr(
+          isSi ? "OTP පරීක්ෂා කිරීමේදී දෝෂයක් ඇති විය." : "Error verifying OTP."
+        );
+      }
+    }
+
+    // Step 1: Validate fields and send OTP
     if (mode === "signup") {
       if (!name.trim() || normPhone.length < 9) {
         return setErr(
@@ -97,58 +235,12 @@ export default function AuthScreen({ defaultMode = "login" }) {
         );
       }
 
-      const newUser = {
-        id: uid(),
-        name: name.trim(),
-        phone: normPhone,
-        pass: "1234",
-        grade: Number(grade) || 5,
-        admin: false,
-      };
-
-      update((s) => {
-        s.users.push(newUser);
-      });
-      login(newUser.id);
-      setLoading(true);
-      router.push("/dashboard");
+      await sendOtpToPhone(normPhone);
       return;
     }
 
-    // Login Flow
-    // Admin login support (when typing "admin" or in secret mode)
-    if (isAdminIdentifier || secretAdminMode) {
-      const matchedAdmin =
-        (adminPass === "admin123" &&
-          (S.users.find((u) => u.admin) || { id: "admin", admin: true })) ||
-        S.users.find(
-          (u) =>
-            u.admin &&
-            u.pass === adminPass
-        );
-
-      if (!matchedAdmin) {
-        return setErr(
-          isSi
-            ? "මුරපදය වැරදියි."
-            : "Invalid password."
-        );
-      }
-      login(matchedAdmin.id);
-      setLoading(true);
-      router.push("/admin");
-      return;
-    }
-
-    if (!rawPhone) {
-      return setErr(
-        isSi
-          ? "කරුණාකර ඔබගේ දුරකථන අංකය ඇතුළත් කරන්න."
-          : "Please enter your phone number."
-      );
-    }
-
-    if (normPhone.length < 9) {
+    // Login Step 1: Validate phone exists and send OTP
+    if (!rawPhone || normPhone.length < 9) {
       return setErr(
         isSi
           ? "කරුණාකර වලංගු දුරකථන අංකයක් ඇතුළත් කරන්න (උදා: 071 234 5678)."
@@ -168,9 +260,7 @@ export default function AuthScreen({ defaultMode = "login" }) {
       );
     }
 
-    login(foundUser.id);
-    setLoading(true);
-    router.push(foundUser.admin ? "/admin" : "/dashboard");
+    await sendOtpToPhone(normPhone);
   };
 
   const whatsappUrl = `https://wa.me/${(S.set?.hotline || "94705771778").replace(/\D/g, "")}`;
@@ -281,6 +371,8 @@ export default function AuthScreen({ defaultMode = "login" }) {
               className={`pdh-auth-tab ${mode === "login" ? "active" : ""}`}
               onClick={() => {
                 setMode("login");
+                setOtpStep("form");
+                setOtpCode("");
                 setErr("");
               }}
             >
@@ -293,6 +385,8 @@ export default function AuthScreen({ defaultMode = "login" }) {
               className={`pdh-auth-tab ${mode === "signup" ? "active" : ""}`}
               onClick={() => {
                 setMode("signup");
+                setOtpStep("form");
+                setOtpCode("");
                 setSecretAdminMode(false);
                 if (phone.trim().toLowerCase() === "admin") setPhone("");
                 setAdminPass("");
@@ -304,106 +398,207 @@ export default function AuthScreen({ defaultMode = "login" }) {
           </div>
 
           <form onSubmit={handleSubmit} className="pdh-auth-form">
-            {mode === "signup" && (
+            {otpStep === "otp" ? (
               <>
+                <div
+                  style={{
+                    background: "#fbf2f3",
+                    border: "1px solid #eedadf",
+                    borderRadius: "12px",
+                    padding: "12px 14px",
+                    fontSize: "0.86rem",
+                    color: "#272224",
+                    lineHeight: 1.45,
+                  }}
+                >
+                  {isSi ? (
+                    <>
+                      <strong>{phone}</strong> වෙත SMS මඟින් එවූ ඉලක්කම් 6ක <strong>OTP කේතය</strong> ඇතුළත් කරන්න.
+                    </>
+                  ) : (
+                    <>
+                      Enter the 6-digit <strong>OTP code</strong> sent via SMS to <strong>{phone}</strong>.
+                    </>
+                  )}
+                </div>
+
                 <div className="pdh-field">
-                  <label htmlFor="pdh-name">
-                    {isSi ? "දරුවාගේ නම" : "Student Name"}
-                  </label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <label htmlFor="pdh-otp">
+                      {isSi ? "OTP කේතය" : "OTP Code"}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpStep("form");
+                        setOtpCode("");
+                        setErr("");
+                      }}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        color: "#7a1c24",
+                        fontSize: "0.78rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        textDecoration: "underline",
+                        padding: 0,
+                      }}
+                    >
+                      {isSi ? "← අංකය වෙනස් කරන්න" : "← Change number"}
+                    </button>
+                  </div>
                   <input
-                    id="pdh-name"
+                    id="pdh-otp"
                     type="text"
-                    placeholder={isSi ? "උදා: කවිඳු පෙරේරා" : "Enter student name"}
-                    value={name}
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="••••••"
+                    value={otpCode}
                     onChange={(e) => {
-                      setName(e.target.value);
+                      setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6));
                       if (err) setErr("");
                     }}
-                    required
+                    style={{
+                      textAlign: "center",
+                      letterSpacing: "0.45em",
+                      fontSize: "1.35rem",
+                      fontWeight: 800,
+                    }}
+                    autoFocus
                   />
                 </div>
 
-                <div className="pdh-field">
-                  <label>{isSi ? "ශ්‍රේණිය තෝරන්න" : "Select Grade"}</label>
-                  <div className="pdh-grade-pills">
-                    {[5, 4, 3].map((g) => (
-                      <button
-                        key={g}
-                        type="button"
-                        className={`pdh-grade-pill ${Number(grade) === g ? "active" : ""}`}
-                        onClick={() => setGrade(g)}
-                      >
-                        {isSi ? `${g} ශ්‍රේණිය` : `Grade ${g}`}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-
-            {!(mode === "login" && secretAdminMode) && (
-              <div className="pdh-field">
-                <label htmlFor="pdh-phone">
-                  {isSi ? "දුරකථන අංකය" : "Phone Number"}
-                </label>
-                <input
-                  id="pdh-phone"
-                  type={mode === "login" ? "text" : "tel"}
-                  inputMode={mode === "login" ? "text" : "tel"}
-                  placeholder="07X XXX XXXX"
-                  value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    if (err) setErr("");
-                  }}
-                  autoComplete="off"
-                />
-              </div>
-            )}
-
-            {mode === "login" && (isAdminIdentifier || secretAdminMode) && (
-              <div className="pdh-field">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <label htmlFor="pdh-admin-pass">
-                    {isSi ? "මුරපදය" : "Password"}
-                  </label>
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
                   <button
                     type="button"
-                    onClick={() => {
-                      setSecretAdminMode(false);
-                      setPhone("");
-                      setAdminPass("");
-                      setErr("");
-                      if (typeof window !== "undefined" && window.location.search.includes("role=admin")) {
-                        router.replace("/login");
-                      }
-                    }}
+                    disabled={resendCooldown > 0 || loading}
+                    onClick={() => sendOtpToPhone(normalizePhone(phone))}
                     style={{
                       background: "transparent",
                       border: "none",
-                      color: "#7a1c24",
-                      fontSize: "0.78rem",
+                      color: resendCooldown > 0 ? "#9e9497" : "#7a1c24",
+                      fontSize: "0.8rem",
                       fontWeight: 700,
-                      cursor: "pointer",
+                      cursor: resendCooldown > 0 ? "not-allowed" : "pointer",
                       textDecoration: "underline",
                       padding: 0,
                     }}
                   >
-                    {isSi ? "← ආපසු" : "← Back"}
+                    {resendCooldown > 0
+                      ? isSi
+                        ? `නැවත OTP එවන්න (${resendCooldown}s)`
+                        : `Resend OTP (${resendCooldown}s)`
+                      : isSi
+                      ? "නැවත OTP එවන්න"
+                      : "Resend OTP"}
                   </button>
                 </div>
-                <input
-                  id="pdh-admin-pass"
-                  type="password"
-                  placeholder="••••••••"
-                  autoComplete="new-password"
-                  value={adminPass}
-                  onChange={(e) => {
-                    setAdminPass(e.target.value);
-                    if (err) setErr("");
-                  }}
-                />
-              </div>
+              </>
+            ) : (
+              <>
+                {mode === "signup" && (
+                  <>
+                    <div className="pdh-field">
+                      <label htmlFor="pdh-name">
+                        {isSi ? "දරුවාගේ නම" : "Student Name"}
+                      </label>
+                      <input
+                        id="pdh-name"
+                        type="text"
+                        placeholder={isSi ? "උදා: කවිඳු පෙරේරා" : "Enter student name"}
+                        value={name}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          if (err) setErr("");
+                        }}
+                        required
+                      />
+                    </div>
+
+                    <div className="pdh-field">
+                      <label>{isSi ? "ශ්‍රේණිය තෝරන්න" : "Select Grade"}</label>
+                      <div className="pdh-grade-pills">
+                        {[5, 4, 3].map((g) => (
+                          <button
+                            key={g}
+                            type="button"
+                            className={`pdh-grade-pill ${Number(grade) === g ? "active" : ""}`}
+                            onClick={() => setGrade(g)}
+                          >
+                            {isSi ? `${g} ශ්‍රේණිය` : `Grade ${g}`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {!(mode === "login" && secretAdminMode) && (
+                  <div className="pdh-field">
+                    <label htmlFor="pdh-phone">
+                      {isSi ? "දුරකථන අංකය" : "Phone Number"}
+                    </label>
+                    <input
+                      id="pdh-phone"
+                      type={mode === "login" ? "text" : "tel"}
+                      inputMode={mode === "login" ? "text" : "tel"}
+                      placeholder="07X XXX XXXX"
+                      value={phone}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        if (err) setErr("");
+                      }}
+                      autoComplete="off"
+                    />
+                  </div>
+                )}
+
+                {mode === "login" && (isAdminIdentifier || secretAdminMode) && (
+                  <div className="pdh-field">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <label htmlFor="pdh-admin-pass">
+                        {isSi ? "මුරපදය" : "Password"}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSecretAdminMode(false);
+                          setPhone("");
+                          setAdminPass("");
+                          setErr("");
+                          if (typeof window !== "undefined" && window.location.search.includes("role=admin")) {
+                            router.replace("/login");
+                          }
+                        }}
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                          color: "#7a1c24",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          textDecoration: "underline",
+                          padding: 0,
+                        }}
+                      >
+                        {isSi ? "← ආපසු" : "← Back"}
+                      </button>
+                    </div>
+                    <input
+                      id="pdh-admin-pass"
+                      type="password"
+                      placeholder="••••••••"
+                      autoComplete="new-password"
+                      value={adminPass}
+                      onChange={(e) => {
+                        setAdminPass(e.target.value);
+                        if (err) setErr("");
+                      }}
+                    />
+                  </div>
+                )}
+              </>
             )}
 
             {err && <div className="pdh-auth-error">{err}</div>}
@@ -417,13 +612,19 @@ export default function AuthScreen({ defaultMode = "login" }) {
                 ? isSi
                   ? "පූරණය වෙමින්..."
                   : "Please wait..."
-                : mode === "login"
+                : mode === "login" && (isAdminIdentifier || secretAdminMode)
+                ? "Login"
+                : otpStep === "otp"
                 ? isSi
-                  ? "Login"
-                  : "Login"
+                  ? mode === "login"
+                    ? "තහවුරු කර Login වන්න"
+                    : "තහවුරු කර Sign Up වන්න"
+                  : mode === "login"
+                  ? "Verify & Login"
+                  : "Verify & Sign Up"
                 : isSi
-                ? "Sign Up"
-                : "Sign Up"}
+                ? "OTP කේතය ලබාගන්න"
+                : "Send OTP"}
             </button>
           </form>
 
