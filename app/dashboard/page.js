@@ -80,6 +80,7 @@ export default function Dash() {
   const isSi = lang === "si";
 
   const [selectedFolderId, setSelectedFolderId] = useState(null);
+  const [userPickedFolder, setUserPickedFolder] = useState(false);
   const [weekFilter, setWeekFilter] = useState("all");
   const [payModalFolder, setPayModalFolder] = useState(null);
   const [file, setFile] = useState(null);
@@ -110,7 +111,10 @@ export default function Dash() {
     }
     if (typeof window !== "undefined") {
       const openParam = new URLSearchParams(window.location.search).get("open");
-      if (openParam) setSelectedFolderId(openParam);
+      if (openParam) {
+        setSelectedFolderId(openParam);
+        setUserPickedFolder(true);
+      }
     }
   }, [ready, me, S.users, router, login]);
 
@@ -137,15 +141,17 @@ export default function Dash() {
       setSelectedFolderId(null);
       return;
     }
-    if (selectedFolderId && gradeFolders.some((f) => f.id === selectedFolderId)) {
+    if (userPickedFolder && selectedFolderId && gradeFolders.some((f) => f.id === selectedFolderId)) {
       return;
     }
     const currentMonth =
       gradeFolders.find((f) => isRealCurrentMonth(f.month)) ||
       gradeFolders.find((f) => f.isCurrentMonth || f.is_current_month) ||
       gradeFolders[0];
-    setSelectedFolderId(currentMonth.id);
-  }, [selectedGrade, gradeFolders, selectedFolderId]);
+    if (currentMonth && currentMonth.id !== selectedFolderId) {
+      setSelectedFolderId(currentMonth.id);
+    }
+  }, [selectedGrade, gradeFolders, selectedFolderId, userPickedFolder]);
 
   if (!ready || !currentMe || currentMe.admin) {
     return (
@@ -412,6 +418,7 @@ export default function Dash() {
                   type="button"
                   onClick={() => {
                     setSelectedFolderId(f.id);
+                    setUserPickedFolder(true);
                     setWeekFilter("all");
                   }}
                   className={`pdh-month-item ${isActive ? "active" : ""} ${
