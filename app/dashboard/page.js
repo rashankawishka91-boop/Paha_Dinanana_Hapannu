@@ -79,7 +79,6 @@ export default function Dash() {
   const router = useRouter();
   const isSi = lang === "si";
 
-  const [selectedGrade, setSelectedGrade] = useState(5);
   const [selectedFolderId, setSelectedFolderId] = useState(null);
   const [payModalFolder, setPayModalFolder] = useState(null);
   const [file, setFile] = useState(null);
@@ -108,10 +107,6 @@ export default function Dash() {
     if (!me && activeUser) {
       login(activeUser.id);
     }
-    if (activeUser?.grade) {
-      const g = Number(activeUser.grade);
-      setSelectedGrade([5, 4, 3].includes(g) ? g : 5);
-    }
     if (typeof window !== "undefined") {
       const openParam = new URLSearchParams(window.location.search).get("open");
       if (openParam) setSelectedFolderId(openParam);
@@ -125,6 +120,10 @@ export default function Dash() {
         u.id ===
         (typeof window !== "undefined" ? localStorage.getItem("paha_dinana_me") : null)
     );
+
+  const selectedGrade = [5, 4, 3].includes(Number(currentMe?.grade))
+    ? Number(currentMe.grade)
+    : 5;
 
   const gradeFolders = (S.folders || [])
     .filter((f) => Number(f.grade || 5) === Number(selectedGrade))
@@ -192,16 +191,6 @@ export default function Dash() {
 
   const whatsappUrl = `https://wa.me/${(S.set?.hotline || "94705771778").replace(/\D/g, "")}`;
   const studentInitial = (currentMe.name || "S").trim().charAt(0).toUpperCase();
-
-  const handleGradeChange = (newGrade) => {
-    const gNum = Number(newGrade) || 5;
-    setSelectedGrade(gNum);
-    setSelectedFolderId(null);
-    update((s) => {
-      const u = s.users.find((x) => x.id === currentMe.id);
-      if (u) u.grade = gNum;
-    });
-  };
 
   const recordZoomAttendance = (folderId) => {
     if (!currentMe || !folderId) return;
@@ -480,29 +469,14 @@ export default function Dash() {
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <div className="pdh-grade-switch">
-                {[3, 4, 5].map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => handleGradeChange(g)}
-                    className={`pdh-grade-chip ${Number(selectedGrade) === g ? "active" : ""}`}
-                  >
-                    {isSi ? `${g} ශ්‍රේ.` : `Gr ${g}`}
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                className="pdh-student-pill"
-                onClick={() => setShowProfileModal(true)}
-              >
-                <span className="pdh-student-avatar">{studentInitial}</span>
-                <span className="pdh-student-name">{currentMe.name}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              className="pdh-student-pill"
+              onClick={() => setShowProfileModal(true)}
+            >
+              <span className="pdh-student-avatar">{studentInitial}</span>
+              <span className="pdh-student-name">{currentMe.name}</span>
+            </button>
           </div>
 
           {!activeFolder ? (
@@ -767,26 +741,8 @@ export default function Dash() {
                   {currentMe.name}
                 </div>
                 <div style={{ fontSize: "0.86rem", color: "#6e6568" }}>
-                  {currentMe.phone}
+                  {currentMe.phone} · {isSi ? `${selectedGrade} ශ්‍රේණිය` : `Grade ${selectedGrade}`}
                 </div>
-              </div>
-            </div>
-
-            <div style={{ marginBottom: "16px" }}>
-              <div style={{ fontSize: "0.84rem", fontWeight: 700, color: "#4b4245", marginBottom: "8px" }}>
-                {isSi ? "ශ්‍රේණිය මාරු කරන්න:" : "Switch Grade:"}
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px" }}>
-                {[5, 4, 3].map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => handleGradeChange(g)}
-                    className={`pdh-grade-btn ${Number(selectedGrade) === g ? "active" : ""}`}
-                  >
-                    {isSi ? `${g} ශ්‍රේණිය` : `Grade ${g}`}
-                  </button>
-                ))}
               </div>
             </div>
 
