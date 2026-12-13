@@ -187,34 +187,9 @@ export default function AuthScreen({ defaultMode = "login" }) {
           </button>
         </div>
 
-        {/* Centered Circular Logo with Flickering Oil Lamp Flame */}
+        {/* Centered Large Circular Logo with Inner Oil Lamp Flame Flicker */}
         <div className="pdh-hero-emblem-wrap">
           <div className="pdh-lamp-halo" aria-hidden="true" />
-          <div className="pdh-flame-wrap" aria-hidden="true">
-            <svg className="pdh-flame-svg" viewBox="0 0 40 56" fill="none">
-              <defs>
-                <radialGradient id="flameOuter" cx="50%" cy="68%" r="55%">
-                  <stop offset="0%" stopColor="#fff7cc" />
-                  <stop offset="45%" stopColor="#fbbf24" />
-                  <stop offset="85%" stopColor="#ea580c" />
-                  <stop offset="100%" stopColor="rgba(234,88,12,0)" />
-                </radialGradient>
-                <radialGradient id="flameInner" cx="50%" cy="72%" r="45%">
-                  <stop offset="0%" stopColor="#ffffff" />
-                  <stop offset="70%" stopColor="#fde68a" />
-                  <stop offset="100%" stopColor="#f59e0b" />
-                </radialGradient>
-              </defs>
-              <path
-                d="M20 3 C25 14, 34 24, 34 36 C34 45.5, 27.7 52, 20 52 C12.3 52, 6 45.5, 6 36 C6 24, 15 14, 20 3 Z"
-                fill="url(#flameOuter)"
-              />
-              <path
-                d="M20 17 C23 24, 27 30, 27 37 C27 42.5, 23.9 46.5, 20 46.5 C16.1 46.5, 13 42.5, 13 37 C13 30, 17 24, 20 17 Z"
-                fill="url(#flameInner)"
-              />
-            </svg>
-          </div>
           <div
             className="pdh-hero-circle-logo"
             onClick={() => {
@@ -231,6 +206,12 @@ export default function AuthScreen({ defaultMode = "login" }) {
             }}
           >
             <img src={S.set?.logo || "/logo.jpg"} alt="පහ දිනන හපන්නු" />
+            {/* Animated flickering glow & sway directly over the oil lamp flame inside the logo */}
+            <div className="pdh-inner-flame-glow" aria-hidden="true" />
+            <div className="pdh-inner-flame-sway" aria-hidden="true" />
+          </div>
+          <div className="pdh-hero-brand-name">
+            {isSi ? "පහ දිනන හපන්නු" : "Paha Dinana Hapannu"}
           </div>
         </div>
 
@@ -500,47 +481,32 @@ export default function AuthScreen({ defaultMode = "login" }) {
         }
         .pdh-lamp-halo {
           position: absolute;
-          top: 50%;
+          top: 42%;
           left: 50%;
-          width: 150px;
-          height: 150px;
-          transform: translate(-50%, -44%);
+          width: 190px;
+          height: 190px;
+          transform: translate(-50%, -50%);
           border-radius: 9999px;
           background: radial-gradient(
             circle,
-            rgba(253, 224, 71, 0.42) 0%,
-            rgba(245, 158, 11, 0.22) 45%,
+            rgba(253, 224, 71, 0.36) 0%,
+            rgba(245, 158, 11, 0.16) 48%,
             rgba(245, 158, 11, 0) 72%
           );
           animation: lampGlow 2.4s ease-in-out infinite;
           pointer-events: none;
         }
-        .pdh-flame-wrap {
-          position: relative;
-          z-index: 3;
-          width: 34px;
-          height: 44px;
-          margin-bottom: -10px;
-          transform-origin: 50% 90%;
-          animation: pahanaFlicker 2.6s ease-in-out infinite;
-          filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.85));
-          pointer-events: none;
-        }
-        .pdh-flame-svg {
-          width: 100%;
-          height: 100%;
-          display: block;
-        }
         .pdh-hero-circle-logo {
           position: relative;
           z-index: 2;
-          width: 96px;
-          height: 96px;
+          width: 134px;
+          height: 134px;
           border-radius: 9999px;
           overflow: hidden;
-          border: 3px solid rgba(253, 224, 71, 0.78);
+          border: 3px solid rgba(253, 224, 71, 0.85);
           background: #ffffff;
-          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), 0 0 22px rgba(251, 191, 36, 0.4);
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 0 26px rgba(251, 191, 36, 0.38);
+          cursor: pointer;
         }
         .pdh-hero-circle-logo img {
           width: 100%;
@@ -549,31 +515,84 @@ export default function AuthScreen({ defaultMode = "login" }) {
           display: block;
           border-radius: 9999px;
         }
+        .pdh-inner-flame-glow {
+          position: absolute;
+          left: 50%;
+          top: 38%;
+          width: 44%;
+          height: 44%;
+          transform: translate(-50%, -50%);
+          border-radius: 9999px;
+          background: radial-gradient(
+            circle,
+            rgba(255, 255, 220, 0.85) 0%,
+            rgba(251, 191, 36, 0.55) 45%,
+            rgba(245, 158, 11, 0) 75%
+          );
+          mix-blend-mode: screen;
+          animation: lampGlow 1.9s ease-in-out infinite;
+          pointer-events: none;
+        }
+        .pdh-inner-flame-sway {
+          position: absolute;
+          left: 50%;
+          top: 37%;
+          width: 16%;
+          height: 28%;
+          transform-origin: 50% 88%;
+          border-radius: 50% 50% 45% 45%;
+          background: radial-gradient(
+            ellipse at 50% 65%,
+            rgba(255, 255, 255, 0.9) 0%,
+            rgba(253, 224, 71, 0.65) 55%,
+            rgba(249, 115, 22, 0) 100%
+          );
+          mix-blend-mode: screen;
+          filter: blur(1px);
+          animation: pahanaFlicker 2.2s ease-in-out infinite;
+          pointer-events: none;
+        }
+        .pdh-hero-brand-name {
+          position: relative;
+          z-index: 2;
+          margin-top: 14px;
+          font-size: 1.25rem;
+          font-weight: 800;
+          color: #fde68a;
+          letter-spacing: 0.01em;
+          text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+          text-align: center;
+        }
         @keyframes pahanaFlicker {
           0% {
-            transform: rotate(-5deg) scale(1, 0.96);
+            transform: translate(-50%, -50%) rotate(-7deg) scale(0.95, 0.96);
+            opacity: 0.82;
           }
           25% {
-            transform: rotate(4deg) scale(0.95, 1.06);
+            transform: translate(-48%, -52%) rotate(6deg) scale(1.06, 1.08);
+            opacity: 1;
           }
           50% {
-            transform: rotate(-3.5deg) scale(1.03, 1.01);
+            transform: translate(-52%, -49%) rotate(-5deg) scale(0.98, 1.02);
+            opacity: 0.88;
           }
           75% {
-            transform: rotate(5.5deg) scale(0.97, 1.08);
+            transform: translate(-49%, -53%) rotate(7deg) scale(1.05, 1.1);
+            opacity: 1;
           }
           100% {
-            transform: rotate(-5deg) scale(1, 0.96);
+            transform: translate(-50%, -50%) rotate(-7deg) scale(0.95, 0.96);
+            opacity: 0.82;
           }
         }
         @keyframes lampGlow {
           0%, 100% {
-            opacity: 0.78;
-            transform: translate(-50%, -44%) scale(0.96);
+            opacity: 0.72;
+            transform: translate(-50%, -50%) scale(0.94);
           }
           50% {
             opacity: 1;
-            transform: translate(-50%, -44%) scale(1.1);
+            transform: translate(-50%, -50%) scale(1.12);
           }
         }
         .pdh-auth-hero-copy h1 {
@@ -803,17 +822,16 @@ export default function AuthScreen({ defaultMode = "login" }) {
             gap: 10px;
           }
           .pdh-hero-circle-logo {
-            width: 132px;
-            height: 132px;
+            width: 215px;
+            height: 215px;
           }
           .pdh-lamp-halo {
-            width: 210px;
-            height: 210px;
+            width: 300px;
+            height: 300px;
           }
-          .pdh-flame-wrap {
-            width: 40px;
-            height: 54px;
-            margin-bottom: -12px;
+          .pdh-hero-brand-name {
+            font-size: 1.75rem;
+            margin-top: 18px;
           }
           .pdh-brand-badge {
             width: 64px;
