@@ -424,18 +424,6 @@ export default function Dash() {
             })}
           </nav>
 
-          {/* Circular AI Tutor Image Button (visible on both mobile rail & desktop sidebar) */}
-          <div className="pdh-ai-rail-wrap">
-            <Link
-              href="/ai-tutor"
-              className="pdh-ai-avatar-btn"
-              title={isSi ? "190+ AI සහයක" : "190+ AI Tutor"}
-              aria-label={isSi ? "190+ AI සහයක" : "190+ AI Tutor"}
-            >
-              <img src="/teacher-face.jpg" alt="AI Tutor" />
-            </Link>
-          </div>
-
           {/* Desktop Bottom Sidebar Links */}
           <div className="pdh-side-footer">
             <button
@@ -931,37 +919,6 @@ export default function Dash() {
           font-size: 0.76rem;
           font-weight: 700;
         }
-        .pdh-ai-rail-wrap {
-          margin-top: auto;
-          padding-top: 12px;
-          display: flex;
-          justify-content: center;
-        }
-        :global(.pdh-ai-avatar-btn) {
-          width: 44px;
-          height: 44px;
-          border-radius: 9999px;
-          overflow: hidden;
-          border: 2px solid rgba(255, 255, 255, 0.85);
-          background: #ffffff;
-          display: block;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
-          cursor: pointer;
-        }
-        :global(.pdh-ai-avatar-btn img) {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          display: block;
-        }
-        :global(.pdh-ai-avatar-btn:hover),
-        :global(.pdh-ai-avatar-btn:active),
-        :global(.pdh-ai-avatar-btn:focus-visible) {
-          transform: scale(1.22);
-          border-color: #ffffff;
-          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(255, 255, 255, 0.25);
-        }
         .pdh-main {
           flex: 1;
           min-width: 0;
@@ -1374,16 +1331,8 @@ export default function Dash() {
             font-size: 0.72rem;
             opacity: 0.82;
           }
-          .pdh-ai-rail-wrap {
-            justify-content: flex-start;
-            padding: 14px 10px 6px;
-          }
-          :global(.pdh-ai-avatar-btn) {
-            width: 52px;
-            height: 52px;
-          }
           .pdh-side-footer {
-            margin-top: 8px;
+            margin-top: auto;
             padding-top: 14px;
             border-top: 1px solid rgba(255, 255, 255, 0.16);
             display: flex;

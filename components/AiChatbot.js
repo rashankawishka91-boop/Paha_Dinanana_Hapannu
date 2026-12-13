@@ -520,28 +520,49 @@ export default function AiChatbot() {
 
   return (
     <>
-      {/* Floating launcher button when closed */}
+      {/* Floating circular avatar launcher button when closed */}
       {!isOpen && (
         <button
           type="button"
-          className="chat-float-launcher"
+          className="chat-float-launcher pdh-ai-circle-fab"
           onClick={() => setIsOpen(true)}
           aria-label="Open 190+ AI Tutor"
           title="190+ AI Tutor සමඟ කතා කරන්න"
         >
-          <div className="chat-float-av">
-            <img src="/teacher-face.jpg" alt="Teacher Avatar" />
-            <i />
-          </div>
-          <div className="chat-float-info">
-            <div className="chat-float-title">
-              <span>190+ AI Tutor</span>
-              <span className="chat-float-badge">LIVE</span>
-            </div>
-            <span className="chat-float-sub">
-              {language === "ta" ? "ஆசிரியரிடம் கேளுங்கள்" : language === "en" ? "Ask the scholarship teacher" : "ඕනෑම විෂය ගැටළුවක් අසන්න"}
-            </span>
-          </div>
+          <img src="/teacher-face.jpg" alt="190+ AI Tutor" />
+          <style jsx>{`
+            .pdh-ai-circle-fab {
+              position: fixed !important;
+              bottom: 20px !important;
+              right: 20px !important;
+              z-index: 980 !important;
+              width: 60px !important;
+              height: 60px !important;
+              min-width: 60px !important;
+              padding: 0 !important;
+              border-radius: 9999px !important;
+              border: 3px solid #7a1c24 !important;
+              background: #ffffff !important;
+              overflow: hidden !important;
+              box-shadow: 0 10px 26px rgba(122, 28, 36, 0.32) !important;
+              cursor: pointer !important;
+              display: block !important;
+              transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease !important;
+            }
+            .pdh-ai-circle-fab img {
+              width: 100% !important;
+              height: 100% !important;
+              object-fit: cover !important;
+              display: block !important;
+              border-radius: 9999px !important;
+            }
+            .pdh-ai-circle-fab:hover,
+            .pdh-ai-circle-fab:active,
+            .pdh-ai-circle-fab:focus-visible {
+              transform: scale(1.2) !important;
+              box-shadow: 0 14px 32px rgba(122, 28, 36, 0.45), 0 0 0 5px rgba(122, 28, 36, 0.16) !important;
+            }
+          `}</style>
         </button>
       )}
 
