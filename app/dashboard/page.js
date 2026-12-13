@@ -129,9 +129,9 @@ export default function Dash() {
   const gradeFolders = (S.folders || [])
     .filter((f) => Number(f.grade || 5) === Number(selectedGrade))
     .slice()
-    .sort((a, b) => getMonthSortValue(a.month) - getMonthSortValue(b.month));
+    .sort((a, b) => getMonthSortValue(b.month) - getMonthSortValue(a.month));
 
-  // Pick initial active folder cleanly (current month first, else first available)
+  // Pick initial active folder cleanly (real calendar current month first, else newest at top)
   useEffect(() => {
     if (gradeFolders.length === 0) {
       setSelectedFolderId(null);
@@ -143,7 +143,7 @@ export default function Dash() {
     const currentMonth =
       gradeFolders.find((f) => isRealCurrentMonth(f.month)) ||
       gradeFolders.find((f) => f.isCurrentMonth || f.is_current_month) ||
-      gradeFolders[gradeFolders.length - 1];
+      gradeFolders[0];
     setSelectedFolderId(currentMonth.id);
   }, [selectedGrade, gradeFolders, selectedFolderId]);
 
