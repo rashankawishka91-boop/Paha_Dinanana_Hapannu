@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useApp, uid, readFile, MONTH_OPTIONS } from "../../lib/Provider";
-import { deleteSupabaseUser, updateSupabasePayStatus } from "../../lib/supabase";
+import { deleteSupabaseUser, updateSupabasePayStatus, deleteSupabaseFolder, deleteSupabaseItem } from "../../lib/supabase";
 import VideoPlayer from "../../components/VideoPlayer";
 
 const WEEK_OPTIONS = [
@@ -233,6 +233,7 @@ export default function Admin() {
 
   const deleteMonth = (fid) => {
     if (!confirm(isSi ? "මෙම මාසය මකා දමන්නද?" : "Delete this month?")) return;
+    deleteSupabaseFolder(fid);
     update((s) => {
       s.folders = s.folders.filter((f) => f.id !== fid);
       s.items = s.items.filter((i) => i.fid !== fid);
@@ -291,6 +292,7 @@ export default function Admin() {
   };
 
   const deleteItem = (itemId) => {
+    deleteSupabaseItem(itemId);
     update((s) => {
       s.items = s.items.filter((i) => i.id !== itemId);
     });
