@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useApp, uid, readFile, MONTH_OPTIONS } from "../../lib/Provider";
 import { deleteSupabaseUser } from "../../lib/supabase";
+import VideoPlayer from "../../components/VideoPlayer";
 
 function getMonthSortValue(monthStr) {
   const m = String(monthStr || "").trim();
@@ -43,6 +44,7 @@ export default function Admin() {
   const [payFilter, setPayFilter] = useState("pending"); // pending | approved | rejected | all
   const [studentSearch, setStudentSearch] = useState("");
   const [viewSlip, setViewSlip] = useState(null);
+  const [previewItem, setPreviewItem] = useState(null);
 
   // Add/Edit Month form
   const [showMonthModal, setShowMonthModal] = useState(false);
@@ -541,7 +543,7 @@ export default function Admin() {
                 {isSi ? `${gradeFilter} ශ්‍රේණිය — Video / PDF / Zoom එක් කිරීම` : `Grade ${gradeFilter} — Add Videos & PDFs`}
               </h1>
 
-              {/* Quick Month Selection Pills */}
+              {/* Month Dropdown Selector */}
               {gradeFolders.length === 0 ? (
                 <div className="pdh-adm-empty" style={{ marginBottom: "16px" }}>
                   {isSi
@@ -549,22 +551,15 @@ export default function Admin() {
                     : "No months in this grade yet. Add a month first."}
                 </div>
               ) : (
-                <div style={{ marginBottom: "16px" }}>
-                  <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#4b4245", marginBottom: "8px" }}>
-                    {isSi ? "අදාළ මාසය තෝරන්න:" : "Select Month:"}
-                  </div>
-                  <div className="pdh-adm-grade-tabs">
+                <div className="pdh-adm-field" style={{ marginBottom: "16px", maxWidth: "360px" }}>
+                  <label>{isSi ? "අදාළ මාසය තෝරන්න:" : "Select Month:"}</label>
+                  <select value={selectedFid} onChange={(e) => setSelectedFid(e.target.value)}>
                     {gradeFolders.map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        className={`pdh-adm-grade-pill ${selectedFid === f.id ? "active" : ""}`}
-                        onClick={() => setSelectedFid(f.id)}
-                      >
+                      <option key={f.id} value={f.id}>
                         {f.month}
-                      </button>
+                      </option>
                     ))}
-                  </div>
+                  </select>
                 </div>
               )}
 
@@ -733,13 +728,34 @@ export default function Admin() {
                           {it.url?.startsWith("data:") ? "Uploaded PDF File" : it.url}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        className="pdh-adm-btn-danger"
-                        onClick={() => deleteItem(it.id)}
-                      >
-                        {isSi ? "මකන්න" : "Delete"}
-                      </button>
+                      <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
+                        {it.type === "zoom" ? (
+                          <a
+                            href={it.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="pdh-adm-btn-outline"
+                            style={{ textDecoration: "none" }}
+                          >
+                            👁 {isSi ? "බලන්න" : "Open"}
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            className="pdh-adm-btn-outline"
+                            onClick={() => setPreviewItem(it)}
+                          >
+                            👁 {isSi ? "බලන්න" : "View"}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="pdh-adm-btn-danger"
+                          onClick={() => deleteItem(it.id)}
+                        >
+                          {isSi ? "මකන්න" : "Delete"}
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -928,6 +944,50 @@ export default function Admin() {
                 ✕ {isSi ? "Reject" : "Reject"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Preview Uploaded Video / PDF Modal */}
+      {previewItem && (
+        <div className="pdh-adm-backdrop" onClick={() => setPreviewItem(null)}>
+          <div
+            className="pdh-adm-modal"
+            style={{ maxWidth: "820px" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="pdh-adm-mhead-row">
+              <h3>{previewItem.title}</h3>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                {previewItem.type === "pdf" && (
+                  <a
+                    href={previewItem.url}
+                    download
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="pdh-adm-btn-primary"
+                    style={{ textDecoration: "none", padding: "6px 12px" }}
+                  >
+                    Download PDF
+                  </a>
+                )}
+                <button type="button" onClick={() => setPreviewItem(null)}>✕</button>
+              </div>
+            </div>
+            {previewItem.type === "pdf" ? (
+              <iframe
+                src={previewItem.url}
+                title={previewItem.title}
+                style={{
+                  width: "100%",
+                  height: "70vh",
+                  border: "1px solid #eedadf",
+                  borderRadius: "12px",
+                }}
+              />
+            ) : (
+              <VideoPlayer url={previewItem.url} title={previewItem.title} />
+            )}
           </div>
         </div>
       )}
