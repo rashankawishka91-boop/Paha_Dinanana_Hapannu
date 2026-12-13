@@ -23,6 +23,14 @@ export default function AuthScreen({ defaultMode = "login" }) {
   const [loading, setLoading] = useState(false);
   const [logoTaps, setLogoTaps] = useState(0);
   const [secretAdminMode, setSecretAdminMode] = useState(false);
+  const [heroSlide, setHeroSlide] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setHeroSlide((prev) => (prev + 1) % 2);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -171,6 +179,21 @@ export default function AuthScreen({ defaultMode = "login" }) {
     <div className="pdh-auth-shell">
       {/* Left / Top Maroon Hero Panel */}
       <section className="pdh-auth-hero">
+        {/* Background Slideshow shaded under Maroon overlay */}
+        <img
+          src="/auth-bg-1.jpg"
+          alt=""
+          aria-hidden="true"
+          className={`pdh-hero-bg-img ${heroSlide === 0 ? "visible" : ""}`}
+        />
+        <img
+          src="/auth-bg-2.jpg"
+          alt=""
+          aria-hidden="true"
+          className={`pdh-hero-bg-img ${heroSlide === 1 ? "visible" : ""}`}
+        />
+        <div className="pdh-hero-maroon-overlay" aria-hidden="true" />
+
         <div className="pdh-bubble pdh-bubble-lg" aria-hidden="true" />
         <div className="pdh-bubble pdh-bubble-sm" aria-hidden="true" />
         <div className="pdh-bubble pdh-bubble-bl" aria-hidden="true" />
@@ -448,6 +471,32 @@ export default function AuthScreen({ defaultMode = "login" }) {
           display: flex;
           flex-direction: column;
           justify-content: space-between;
+        }
+        .pdh-hero-bg-img {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          object-position: center 20%;
+          opacity: 0;
+          transition: opacity 1s ease-in-out;
+          pointer-events: none;
+          z-index: 0;
+        }
+        .pdh-hero-bg-img.visible {
+          opacity: 1;
+        }
+        .pdh-hero-maroon-overlay {
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(
+            180deg,
+            rgba(122, 28, 36, 0.78) 0%,
+            rgba(92, 17, 24, 0.86) 100%
+          );
+          pointer-events: none;
+          z-index: 1;
         }
         .pdh-bubble {
           position: absolute;
