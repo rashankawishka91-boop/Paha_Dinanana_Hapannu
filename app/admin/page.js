@@ -903,29 +903,10 @@ export default function Admin() {
               </div>
 
               <div className="pdh-adm-field">
-                <label>{isSi ? "Zoom කාලසටහන" : "Zoom Schedule"}</label>
-                <input
-                  type="text"
-                  placeholder="උදා: සෙන. සවස 6.30 - 9.00"
-                  value={mf.zoomSchedule}
-                  onChange={(e) => setMf((p) => ({ ...p, zoomSchedule: e.target.value }))}
-                />
-              </div>
-
-              <div className="pdh-adm-field">
-                <label>{isSi ? "Zoom Meeting Link" : "Zoom Link"}</label>
-                <input
-                  type="text"
-                  placeholder="https://zoom.us/j/..."
-                  value={mf.zoomUrl}
-                  onChange={(e) => setMf((p) => ({ ...p, zoomUrl: e.target.value }))}
-                />
-              </div>
-
-              <div className="pdh-adm-field">
-                <label>{isSi ? "විස්තරය (Description)" : "Description"}</label>
+                <label>{isSi ? "විස්තරය / කාලසටහන (Schedule / Note)" : "Schedule / Description"}</label>
                 <textarea
                   rows={2}
+                  placeholder="උදා: සෙන. සවස 6.30 - 9.00"
                   value={mf.description}
                   onChange={(e) => setMf((p) => ({ ...p, description: e.target.value }))}
                 />
