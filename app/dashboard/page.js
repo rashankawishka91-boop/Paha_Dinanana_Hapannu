@@ -83,6 +83,7 @@ export default function Dash() {
   const [userPickedFolder, setUserPickedFolder] = useState(false);
   const [weekFilter, setWeekFilter] = useState("all");
   const [payModalFolder, setPayModalFolder] = useState(null);
+  const [payBundleBoth, setPayBundleBoth] = useState(false);
   const [file, setFile] = useState(null);
   const [filePreview, setFilePreview] = useState(null);
   const [copiedBank, setCopiedBank] = useState(false);
@@ -181,6 +182,30 @@ export default function Dash() {
     const matches = S.pays.filter((p) => p.uid === currentMe.id && p.fid === fid);
     if (matches.some((p) => p.status === "approved")) return "approved";
     if (matches.some((p) => p.status === "pending")) return "pending";
+
+    // Also unlock if student paid Rs. 1,500 bundle ("පන්ති 2ම") for sibling class in the same month & grade
+    const targetFolder = (S.folders || []).find((f) => f.id === fid);
+    if (targetFolder) {
+      const siblingIds = (S.folders || [])
+        .filter(
+          (f) =>
+            f.id !== fid &&
+            Number(f.grade || 5) === Number(targetFolder.grade || 5) &&
+            String(f.month || "").trim() === String(targetFolder.month || "").trim()
+        )
+        .map((f) => f.id);
+      if (siblingIds.length > 0) {
+        const bundlePays = S.pays.filter(
+          (p) =>
+            p.uid === currentMe.id &&
+            siblingIds.includes(p.fid) &&
+            String(p.date || "").includes("පන්ති 2ම")
+        );
+        if (bundlePays.some((p) => p.status === "approved")) return "approved";
+        if (bundlePays.some((p) => p.status === "pending")) return "pending";
+      }
+    }
+
     return (matches[matches.length - 1] || {}).status || "none";
   };
 
@@ -246,6 +271,21 @@ export default function Dash() {
     reader.readAsDataURL(f);
   };
 
+  const openPaymentModal = (folder) => {
+    const isVib = folder?.category === "විභව්‍යතාමාන පන්තිය";
+    const hasNormalSiblingPaid = (S.folders || []).some(
+      (f) =>
+        f.id !== folder.id &&
+        Number(f.grade || 5) === Number(folder.grade || 5) &&
+        String(f.month || "").trim() === String(folder.month || "").trim() &&
+        f.category !== "විභව්‍යතාමාන පන්තිය" &&
+        getPayStatus(f.id) === "approved"
+    );
+    // Default to bundle (Rs. 1,500) if opening Vibhavyathamana without having paid normal class yet
+    setPayBundleBoth(isVib && !hasNormalSiblingPaid);
+    setPayModalFolder(folder);
+  };
+
   const submitPaymentSlip = () => {
     if (!file) {
       return alert(
@@ -261,6 +301,10 @@ export default function Dash() {
           : "Image size must be under 1.5MB."
       );
     }
+    const dateTag = payBundleBoth
+      ? `${new Date().toLocaleDateString()} · රු. 1500 (පන්ති 2ම)`
+      : new Date().toLocaleDateString();
+
     readFile(file, (d) => {
       update((s) => {
         s.pays.push({
@@ -269,10 +313,11 @@ export default function Dash() {
           fid: payModalFolder.id,
           slip: d,
           status: "pending",
-          date: new Date().toLocaleDateString(),
+          date: dateTag,
         });
       });
       setPayModalFolder(null);
+      setPayBundleBoth(false);
       setFile(null);
       setFilePreview(null);
       alert(
@@ -301,7 +346,7 @@ export default function Dash() {
             : "Your payment slip is pending approval."
         );
       } else {
-        setPayModalFolder(activeFolder);
+        openPaymentModal(activeFolder);
       }
       return;
     }
@@ -326,7 +371,7 @@ export default function Dash() {
             : "Videos will unlock once your payment is approved."
         );
       } else if (activeFolder) {
-        setPayModalFolder(activeFolder);
+        openPaymentModal(activeFolder);
       }
       return;
     }
@@ -342,7 +387,7 @@ export default function Dash() {
             : "PDFs will unlock once your payment is approved."
         );
       } else if (activeFolder) {
-        setPayModalFolder(activeFolder);
+        openPaymentModal(activeFolder);
       }
       return;
     }
@@ -701,53 +746,123 @@ export default function Dash() {
       </div>
 
       {/* Payment Slip Upload Modal */}
-      {payModalFolder && (
-        <div className="pdh-modal-backdrop" onClick={() => setPayModalFolder(null)}>
-          <div className="pdh-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="pdh-modal-head">
-              <h3>
-                {isSi
-                  ? `${payModalFolder.month} පන්තිය විවෘත කරන්න`
-                  : `Unlock ${payModalFolder.month}`}
-              </h3>
-              <button type="button" onClick={() => setPayModalFolder(null)}>✕</button>
-            </div>
+      {payModalFolder && (() => {
+        const hasSiblingClass = (S.folders || []).some(
+          (f) =>
+            f.id !== payModalFolder.id &&
+            Number(f.grade || 5) === Number(payModalFolder.grade || 5) &&
+            String(f.month || "").trim() === String(payModalFolder.month || "").trim() &&
+            (f.category === "විභව්‍යතාමාන පන්තිය" || payModalFolder.category === "විභව්‍යතාමාන පන්තිය")
+        );
+        const normalPaid = (S.folders || []).some(
+          (f) =>
+            f.id !== payModalFolder.id &&
+            Number(f.grade || 5) === Number(payModalFolder.grade || 5) &&
+            String(f.month || "").trim() === String(payModalFolder.month || "").trim() &&
+            f.category !== "විභව්‍යතාමාන පන්තිය" &&
+            getPayStatus(f.id) === "approved"
+        );
+        const isVibFolder = payModalFolder.category === "විභව්‍යතාමාන පන්තිය";
+        const displayFee = payBundleBoth
+          ? 1500
+          : isVibFolder && normalPaid
+          ? 500
+          : payModalFolder.price || 1000;
 
-            <div className="pdh-bank-card">
-              <div className="pdh-bank-fee">
-                {isSi ? "මාසික ගාස්තුව:" : "Monthly Fee:"}{" "}
-                <strong>රු. {payModalFolder.price || 1000}</strong>
+        return (
+          <div className="pdh-modal-backdrop" onClick={() => setPayModalFolder(null)}>
+            <div className="pdh-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="pdh-modal-head">
+                <h3>
+                  {isSi
+                    ? `${payModalFolder.month} පන්තිය විවෘත කරන්න`
+                    : `Unlock ${payModalFolder.month}`}
+                </h3>
+                <button type="button" onClick={() => setPayModalFolder(null)}>✕</button>
               </div>
-              <pre className="pdh-bank-text">{S.set?.bank}</pre>
-              <button type="button" className="pdh-copy-btn" onClick={copyBankInfo}>
-                {copiedBank
-                  ? isSi
-                    ? "පිටපත් විය ✓"
-                    : "Copied ✓"
-                  : isSi
-                  ? "බැංකු විස්තර පිටපත් කරන්න"
-                  : "Copy Bank Details"}
+
+              {hasSiblingClass && !(isVibFolder && normalPaid) && (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "12px" }}>
+                  <button
+                    type="button"
+                    onClick={() => setPayBundleBoth(false)}
+                    className={`pdh-grade-btn ${!payBundleBoth ? "active" : ""}`}
+                    style={{ textAlign: "left", padding: "10px" }}
+                  >
+                    <div style={{ fontWeight: 800 }}>
+                      {isVibFolder ? "විභව්‍යතාමාන පමණක්" : "පේපර් පන්තිය පමණක්"}
+                    </div>
+                    <div style={{ fontSize: "0.78rem", opacity: 0.85 }}>
+                      රු. {payModalFolder.price || 1000}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPayBundleBoth(true)}
+                    className={`pdh-grade-btn ${payBundleBoth ? "active" : ""}`}
+                    style={{ textAlign: "left", padding: "10px" }}
+                  >
+                    <div style={{ fontWeight: 800 }}>⭐ පන්ති 2ම (පේපර් + විභව්‍ය)</div>
+                    <div style={{ fontSize: "0.78rem", opacity: 0.85 }}>
+                      රු. 1,500 (1000 + 500)
+                    </div>
+                  </button>
+                </div>
+              )}
+
+              {isVibFolder && normalPaid && (
+                <div
+                  style={{
+                    background: "#fffbeb",
+                    border: "1px solid rgba(245, 158, 11, 0.5)",
+                    color: "#92400e",
+                    borderRadius: "10px",
+                    padding: "8px 12px",
+                    fontSize: "0.82rem",
+                    fontWeight: 700,
+                    marginBottom: "12px",
+                  }}
+                >
+                  ✓ සාමාන්‍ය පේපර් පන්තිය ගෙවා ඇති බැවින් අමතර <strong>රු. 500</strong> ක් පමණක් ගෙවන්න.
+                </div>
+              )}
+
+              <div className="pdh-bank-card">
+                <div className="pdh-bank-fee">
+                  {isSi ? "ගෙවිය යුතු ගාස්තුව:" : "Amount to Pay:"}{" "}
+                  <strong>රු. {displayFee}</strong>
+                </div>
+                <pre className="pdh-bank-text">{S.set?.bank}</pre>
+                <button type="button" className="pdh-copy-btn" onClick={copyBankInfo}>
+                  {copiedBank
+                    ? isSi
+                      ? "පිටපත් විය ✓"
+                      : "Copied ✓"
+                    : isSi
+                    ? "බැංකු විස්තර පිටපත් කරන්න"
+                    : "Copy Bank Details"}
+                </button>
+              </div>
+
+              <div className="pdh-upload-area">
+                <label className="pdh-upload-label">
+                  {isSi
+                    ? "ගෙවීම් රිසිට්පත (Slip Photo) තෝරන්න:"
+                    : "Upload Payment Slip Image:"}
+                </label>
+                <input type="file" accept="image/*" onChange={onFileChange} />
+                {filePreview && (
+                  <img src={filePreview} alt="Slip preview" className="pdh-slip-preview" />
+                )}
+              </div>
+
+              <button type="button" className="pdh-modal-primary" onClick={submitPaymentSlip}>
+                {isSi ? "රිසිට්පත යවන්න" : "Submit Payment Slip"}
               </button>
             </div>
-
-            <div className="pdh-upload-area">
-              <label className="pdh-upload-label">
-                {isSi
-                  ? "ගෙවීම් රිසිට්පත (Slip Photo) තෝරන්න:"
-                  : "Upload Payment Slip Image:"}
-              </label>
-              <input type="file" accept="image/*" onChange={onFileChange} />
-              {filePreview && (
-                <img src={filePreview} alt="Slip preview" className="pdh-slip-preview" />
-              )}
-            </div>
-
-            <button type="button" className="pdh-modal-primary" onClick={submitPaymentSlip}>
-              {isSi ? "රිසිට්පත යවන්න" : "Submit Payment Slip"}
-            </button>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Video Player Modal */}
       {theaterVideo && (
