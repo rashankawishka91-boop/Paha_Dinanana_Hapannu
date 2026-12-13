@@ -59,6 +59,9 @@ export default function Admin() {
 
   // Add Content (Video / PDF / Zoom) form
   const [selectedFid, setSelectedFid] = useState("");
+  const [inputMode, setInputMode] = useState("link"); // "link" | "upload"
+  const [uploadedFileName, setUploadedFileName] = useState("");
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [ci, setCi] = useState({
     type: "video", // video | pdf | zoom
     title: "",
@@ -225,21 +228,22 @@ export default function Admin() {
     });
   };
 
-  const handlePdfUpload = (e) => {
+  const handleContentFileUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2.5e6) {
+    if (file.size > 3.5e6) {
       return alert(
         isSi
-          ? "PDF ගොනුව 2.5MB ට අඩු විය යුතුය (ලොකු PDF සඳහා link එකක් යොදන්න)."
-          : "PDF must be under 2.5MB (use a URL for larger files)."
+          ? "ගොනුව 3.5MB ට අඩු විය යුතුය. විශාල වීඩියෝ/PDF සඳහා Link එකක් යොදන්න."
+          : "File must be under 3.5MB. Use a URL link for larger videos/PDFs."
       );
     }
+    setUploadedFileName(file.name);
     readFile(file, (dataUrl) => {
       setCi((prev) => ({
         ...prev,
         url: dataUrl,
-        title: prev.title || file.name.replace(/\.pdf$/i, ""),
+        title: prev.title || file.name.replace(/\.(pdf|mp4|webm|mov)$/i, ""),
       }));
     });
   };
@@ -250,7 +254,11 @@ export default function Admin() {
       return alert(isSi ? "කරුණාකර පළමුව මාසය තෝරන්න." : "Please select a month first.");
     }
     if (!ci.title.trim() || !ci.url.trim()) {
-      return alert(isSi ? "කරුණාකර මාතෘකාව සහ Link/PDF එක් කරන්න." : "Please enter title and URL.");
+      return alert(
+        isSi
+          ? "කරුණාකර මාතෘකාව සහ Link හෝ ගොනුව (File) එක් කරන්න."
+          : "Please enter title and URL or upload a file."
+      );
     }
     update((s) => {
       s.items.push({
@@ -264,6 +272,8 @@ export default function Admin() {
       });
     });
     setCi({ type: ci.type, title: "", url: "", subject: "", schedule: "" });
+    setUploadedFileName("");
+    setFileInputKey((k) => k + 1);
     setContentMsg(isSi ? "සාර්ථකව එක් කරන ලදී ✓" : "Added successfully ✓");
     setTimeout(() => setContentMsg(""), 2500);
   };
@@ -527,35 +537,94 @@ export default function Admin() {
           {/* TAB 3: ADD VIDEOS / PDF / ZOOM */}
           {tab === "content" && (
             <section>
-              <h1 className="pdh-adm-h1" style={{ marginBottom: "14px" }}>
+              <h1 className="pdh-adm-h1" style={{ marginBottom: "12px" }}>
                 {isSi ? `${gradeFilter} ශ්‍රේණිය — Video / PDF / Zoom එක් කිරීම` : `Grade ${gradeFilter} — Add Videos & PDFs`}
               </h1>
 
-              <div className="pdh-adm-form-card">
-                <form onSubmit={addContentItem} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  <div className="pdh-adm-grid2">
-                    <div className="pdh-adm-field">
-                      <label>{isSi ? "මාසය තෝරන්න" : "Select Month"}</label>
-                      <select value={selectedFid} onChange={(e) => setSelectedFid(e.target.value)}>
-                        {gradeFolders.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.month}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="pdh-adm-field">
-                      <label>{isSi ? "වර්ගය (Type)" : "Type"}</label>
-                      <select
-                        value={ci.type}
-                        onChange={(e) => setCi((p) => ({ ...p, type: e.target.value }))}
+              {/* Quick Month Selection Pills */}
+              {gradeFolders.length === 0 ? (
+                <div className="pdh-adm-empty" style={{ marginBottom: "16px" }}>
+                  {isSi
+                    ? "මෙම ශ්‍රේණියට මාසික පන්ති නොමැත. පළමුව 'මාසික පන්ති' වෙතින් මාසයක් එක් කරන්න."
+                    : "No months in this grade yet. Add a month first."}
+                </div>
+              ) : (
+                <div style={{ marginBottom: "16px" }}>
+                  <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#4b4245", marginBottom: "8px" }}>
+                    {isSi ? "අදාළ මාසය තෝරන්න:" : "Select Month:"}
+                  </div>
+                  <div className="pdh-adm-grade-tabs">
+                    {gradeFolders.map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        className={`pdh-adm-grade-pill ${selectedFid === f.id ? "active" : ""}`}
+                        onClick={() => setSelectedFid(f.id)}
                       >
-                        <option value="video">{isSi ? "YouTube Video Link" : "YouTube Video Link"}</option>
-                        <option value="pdf">{isSi ? "PDF පේපර් / සටහන්" : "PDF Note / Paper"}</option>
-                        <option value="zoom">{isSi ? "Zoom Live Link" : "Zoom Live Link"}</option>
-                      </select>
+                        {f.month}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pdh-adm-form-card">
+                <form onSubmit={addContentItem} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                  {/* Type Selector Pills */}
+                  <div className="pdh-adm-field">
+                    <label>{isSi ? "වර්ගය තෝරන්න (Type)" : "Content Type"}</label>
+                    <div className="pdh-adm-grade-tabs">
+                      {[
+                        ["video", isSi ? "🎬 Video" : "🎬 Video"],
+                        ["pdf", isSi ? "📄 PDF පේපර් / සටහන්" : "📄 PDF Note / Paper"],
+                        ["zoom", isSi ? "📹 Zoom Live" : "📹 Zoom Live"],
+                      ].map(([tKey, tLabel]) => (
+                        <button
+                          key={tKey}
+                          type="button"
+                          className={`pdh-adm-grade-pill ${ci.type === tKey ? "active" : ""}`}
+                          onClick={() => {
+                            setCi((p) => ({ ...p, type: tKey, url: "" }));
+                            setUploadedFileName("");
+                            if (tKey === "zoom") setInputMode("link");
+                          }}
+                        >
+                          {tLabel}
+                        </button>
+                      ))}
                     </div>
                   </div>
+
+                  {/* Link vs Upload Toggle (just like before, for Video & PDF) */}
+                  {ci.type !== "zoom" && (
+                    <div className="pdh-adm-field">
+                      <label>{isSi ? "ඇතුළත් කරන ආකාරය" : "Input Method"}</label>
+                      <div className="pdh-adm-grade-tabs">
+                        <button
+                          type="button"
+                          className={`pdh-adm-grade-pill ${inputMode === "link" ? "active" : ""}`}
+                          onClick={() => {
+                            setInputMode("link");
+                            setCi((p) => ({ ...p, url: "" }));
+                            setUploadedFileName("");
+                          }}
+                        >
+                          🔗 {isSi ? "Link එකක් යොදන්න" : "Paste Link"}
+                        </button>
+                        <button
+                          type="button"
+                          className={`pdh-adm-grade-pill ${inputMode === "upload" ? "active" : ""}`}
+                          onClick={() => {
+                            setInputMode("upload");
+                            setCi((p) => ({ ...p, url: "" }));
+                            setUploadedFileName("");
+                          }}
+                        >
+                          📁 {isSi ? "File එකක් Upload කරන්න" : "Upload File"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="pdh-adm-grid2">
                     <div className="pdh-adm-field">
@@ -579,41 +648,59 @@ export default function Admin() {
                     </div>
                   </div>
 
-                  <div className="pdh-adm-field">
-                    <label>
-                      {ci.type === "pdf"
-                        ? isSi
-                          ? "PDF Link එක (හෝ පහතින් Upload කරන්න)"
-                          : "PDF URL (or Upload below)"
-                        : ci.type === "zoom"
-                        ? "Zoom Meeting Link"
-                        : "YouTube Video Link"}
-                    </label>
-                    <input
-                      type="text"
-                      placeholder={
-                        ci.type === "pdf"
-                          ? "/papers/paper.pdf or https://..."
-                          : ci.type === "zoom"
-                          ? "https://zoom.us/j/..."
-                          : "https://youtu.be/..."
-                      }
-                      value={ci.url}
-                      onChange={(e) => setCi((p) => ({ ...p, url: e.target.value }))}
-                      required
-                    />
-                  </div>
-
-                  {ci.type === "pdf" && (
+                  {inputMode === "link" || ci.type === "zoom" ? (
                     <div className="pdh-adm-field">
-                      <label>{isSi ? "හෝ PDF ගොනුවක් Upload කරන්න:" : "Or Upload PDF File:"}</label>
-                      <input type="file" accept="application/pdf" onChange={handlePdfUpload} />
+                      <label>
+                        {ci.type === "pdf"
+                          ? isSi
+                            ? "PDF Link එක"
+                            : "PDF URL"
+                          : ci.type === "zoom"
+                          ? "Zoom Meeting Link"
+                          : "YouTube Video Link"}
+                      </label>
+                      <input
+                        type="text"
+                        placeholder={
+                          ci.type === "pdf"
+                            ? "/papers/paper.pdf or https://..."
+                            : ci.type === "zoom"
+                            ? "https://zoom.us/j/..."
+                            : "https://youtu.be/..."
+                        }
+                        value={ci.url}
+                        onChange={(e) => setCi((p) => ({ ...p, url: e.target.value }))}
+                        required
+                      />
+                    </div>
+                  ) : (
+                    <div className="pdh-adm-field">
+                      <label>
+                        {ci.type === "pdf"
+                          ? isSi
+                            ? "PDF ගොනුව තෝරන්න (3.5MB දක්වා):"
+                            : "Select PDF File (up to 3.5MB):"
+                          : isSi
+                          ? "Video ගොනුව තෝරන්න (3.5MB දක්වා):"
+                          : "Select Video File (up to 3.5MB):"}
+                      </label>
+                      <input
+                        key={fileInputKey}
+                        type="file"
+                        accept={ci.type === "pdf" ? "application/pdf" : "video/*"}
+                        onChange={handleContentFileUpload}
+                      />
+                      {uploadedFileName && (
+                        <div style={{ fontSize: "0.82rem", color: "#15803d", fontWeight: 700, marginTop: "4px" }}>
+                          ✓ තෝරාගත් ගොනුව: {uploadedFileName}
+                        </div>
+                      )}
                     </div>
                   )}
 
                   <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                     <button type="submit" className="pdh-adm-btn-primary">
-                      + {isSi ? "පන්තියට එක් කරන්න" : "Add to Month"}
+                      + {isSi ? "තෝරාගත් මාසයට එක් කරන්න" : "Add to Selected Month"}
                     </button>
                     {contentMsg && (
                       <span style={{ color: "#15803d", fontWeight: 700, fontSize: "0.88rem" }}>
