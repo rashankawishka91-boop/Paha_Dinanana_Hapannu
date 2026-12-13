@@ -5,6 +5,14 @@ import { useApp, uid, readFile, MONTH_OPTIONS } from "../../lib/Provider";
 import { deleteSupabaseUser } from "../../lib/supabase";
 import VideoPlayer from "../../components/VideoPlayer";
 
+const WEEK_OPTIONS = [
+  "1 වන සතිය",
+  "2 වන සතිය",
+  "3 වන සතිය",
+  "4 වන සතිය",
+  "විශේෂ පන්ති",
+];
+
 function getMonthSortValue(monthStr) {
   const m = String(monthStr || "").trim();
   const yearMatch = m.match(/(20\d{2})/);
@@ -66,6 +74,7 @@ export default function Admin() {
   const [fileInputKey, setFileInputKey] = useState(0);
   const [ci, setCi] = useState({
     type: "video", // video | pdf | zoom
+    week: "1 වන සතිය",
     title: "",
     url: "",
     subject: "",
@@ -267,13 +276,14 @@ export default function Admin() {
         id: uid(),
         fid: selectedFid,
         type: ci.type,
+        week: ci.week || "1 වන සතිය",
         title: ci.title.trim(),
         url: ci.url.trim(),
         subject: ci.subject.trim(),
         schedule: ci.schedule.trim(),
       });
     });
-    setCi({ type: ci.type, title: "", url: "", subject: "", schedule: "" });
+    setCi((p) => ({ ...p, title: "", url: "", subject: "", schedule: "" }));
     setUploadedFileName("");
     setFileInputKey((k) => k + 1);
     setContentMsg(isSi ? "සාර්ථකව එක් කරන ලදී ✓" : "Added successfully ✓");
@@ -543,7 +553,7 @@ export default function Admin() {
                 {isSi ? `${gradeFilter} ශ්‍රේණිය — Video / PDF / Zoom එක් කිරීම` : `Grade ${gradeFilter} — Add Videos & PDFs`}
               </h1>
 
-              {/* Month Dropdown Selector */}
+              {/* Month & Week Dropdown Selectors */}
               {gradeFolders.length === 0 ? (
                 <div className="pdh-adm-empty" style={{ marginBottom: "16px" }}>
                   {isSi
@@ -551,15 +561,30 @@ export default function Admin() {
                     : "No months in this grade yet. Add a month first."}
                 </div>
               ) : (
-                <div className="pdh-adm-field" style={{ marginBottom: "16px", maxWidth: "360px" }}>
-                  <label>{isSi ? "අදාළ මාසය තෝරන්න:" : "Select Month:"}</label>
-                  <select value={selectedFid} onChange={(e) => setSelectedFid(e.target.value)}>
-                    {gradeFolders.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.month}
-                      </option>
-                    ))}
-                  </select>
+                <div className="pdh-adm-grid2" style={{ marginBottom: "16px", maxWidth: "680px" }}>
+                  <div className="pdh-adm-field">
+                    <label>{isSi ? "අදාළ මාසය තෝරන්න:" : "Select Month:"}</label>
+                    <select value={selectedFid} onChange={(e) => setSelectedFid(e.target.value)}>
+                      {gradeFolders.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.month}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="pdh-adm-field">
+                    <label>{isSi ? "සතිය / විශේෂ පන්ති තෝරන්න:" : "Select Week / Special Class:"}</label>
+                    <select
+                      value={ci.week}
+                      onChange={(e) => setCi((p) => ({ ...p, week: e.target.value }))}
+                    >
+                      {WEEK_OPTIONS.map((w) => (
+                        <option key={w} value={w}>
+                          {w === "විශේෂ පන්ති" ? `⭐ ${w} (Special Class)` : w}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               )}
 
@@ -719,9 +744,21 @@ export default function Admin() {
                     <div key={it.id} className="pdh-adm-card-row">
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>
-                          <span className="pdh-adm-tag" style={{ marginRight: "8px" }}>
+                          <span className="pdh-adm-tag" style={{ marginRight: "6px" }}>
                             {it.type.toUpperCase()}
                           </span>
+                          {it.week && (
+                            <span
+                              className="pdh-adm-tag"
+                              style={{
+                                marginRight: "8px",
+                                background: it.week.includes("විශේෂ") ? "#fef3c7" : "#f3f4f6",
+                                color: it.week.includes("විශේෂ") ? "#92400e" : "#374151",
+                              }}
+                            >
+                              {it.week}
+                            </span>
+                          )}
                           {it.title}
                         </div>
                         <div style={{ fontSize: "0.78rem", color: "#6e6568", marginTop: "2px", wordBreak: "break-all" }}>

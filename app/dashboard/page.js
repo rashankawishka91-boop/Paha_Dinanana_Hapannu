@@ -80,6 +80,7 @@ export default function Dash() {
   const isSi = lang === "si";
 
   const [selectedFolderId, setSelectedFolderId] = useState(null);
+  const [weekFilter, setWeekFilter] = useState("all");
   const [payModalFolder, setPayModalFolder] = useState(null);
   const [file, setFile] = useState(null);
   const [filePreview, setFilePreview] = useState(null);
@@ -175,14 +176,26 @@ export default function Dash() {
   const folderItems = activeFolder
     ? (S.items || []).filter((i) => i.fid === activeFolder.id)
     : [];
-  const zoomItems = folderItems.filter((i) => i.type === "zoom");
-  const videoItems = folderItems.filter(
+  const matchesWeek = (item) => {
+    if (weekFilter === "all") return true;
+    const w = String(item.week || "");
+    if (weekFilter === "විශේෂ පන්ති") return w.includes("විශේෂ");
+    const num = weekFilter.charAt(0); // "1", "2", "3", "4"
+    return w === weekFilter || w.includes(num);
+  };
+  const filteredFolderItems = folderItems.filter(matchesWeek);
+  const zoomItems = filteredFolderItems.filter((i) => i.type === "zoom");
+  const videoItems = filteredFolderItems.filter(
     (i) => i.type === "video" || (i.type !== "zoom" && i.type !== "pdf" && getYoutubeEmbedUrl(i.url))
   );
-  const pdfItems = folderItems.filter((i) => i.type === "pdf");
+  const pdfItems = filteredFolderItems.filter((i) => i.type === "pdf");
 
   const zoomUrl =
-    zoomItems[0]?.url || activeFolder?.zoomUrl || activeFolder?.zoom_url || "";
+    zoomItems[0]?.url ||
+    folderItems.find((i) => i.type === "zoom")?.url ||
+    activeFolder?.zoomUrl ||
+    activeFolder?.zoom_url ||
+    "";
   const zoomSchedule =
     activeFolder?.zoomSchedule ||
     activeFolder?.zoom_schedule ||
@@ -393,7 +406,10 @@ export default function Dash() {
                 <button
                   key={f.id}
                   type="button"
-                  onClick={() => setSelectedFolderId(f.id)}
+                  onClick={() => {
+                    setSelectedFolderId(f.id);
+                    setWeekFilter("all");
+                  }}
                   className={`pdh-month-item ${isActive ? "active" : ""} ${
                     !unlocked && !isActive ? "locked" : ""
                   }`}
@@ -531,6 +547,31 @@ export default function Dash() {
                     : `Pay to Unlock (Rs. ${activeFolder.price || 1000})`}
                 </button>
               </section>
+
+              {/* Week 1-4 & Special Class Filter Pills */}
+              <div className="pdh-week-pills" role="tablist" aria-label="Filter by week">
+                {[
+                  ["all", isSi ? "සියල්ල" : "All"],
+                  ["1 වන සතිය", isSi ? "1 වන සතිය" : "Week 1"],
+                  ["2 වන සතිය", isSi ? "2 වන සතිය" : "Week 2"],
+                  ["3 වන සතිය", isSi ? "3 වන සතිය" : "Week 3"],
+                  ["4 වන සතිය", isSi ? "4 වන සතිය" : "Week 4"],
+                  ["විශේෂ පන්ති", isSi ? "⭐ විශේෂ පන්ති" : "⭐ Special Class"],
+                ].map(([wKey, wLabel]) => (
+                  <button
+                    key={wKey}
+                    type="button"
+                    role="tab"
+                    aria-selected={weekFilter === wKey}
+                    className={`pdh-week-pill ${weekFilter === wKey ? "active" : ""} ${
+                      wKey === "විශේෂ පන්ති" ? "special" : ""
+                    }`}
+                    onClick={() => setWeekFilter(wKey)}
+                  >
+                    {wLabel}
+                  </button>
+                ))}
+              </div>
 
               {/* Videos Section */}
               <section className="pdh-section">
@@ -944,6 +985,35 @@ export default function Dash() {
         }
         .pdh-section {
           margin-bottom: 24px;
+        }
+        .pdh-week-pills {
+          display: flex;
+          gap: 8px;
+          overflow-x: auto;
+          padding-bottom: 4px;
+          margin-bottom: 18px;
+        }
+        .pdh-week-pill {
+          background: #fbf2f3;
+          color: #6e6568;
+          border: 1px solid #eedadf;
+          border-radius: 9999px;
+          padding: 7px 14px;
+          font-size: 0.8rem;
+          font-weight: 700;
+          white-space: nowrap;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .pdh-week-pill.special {
+          border-color: rgba(245, 158, 11, 0.55);
+          color: #92400e;
+          background: #fffbeb;
+        }
+        .pdh-week-pill.active {
+          background: #7a1c24;
+          color: #ffffff;
+          border-color: #7a1c24;
         }
         .pdh-section-title {
           font-size: 1.05rem;
