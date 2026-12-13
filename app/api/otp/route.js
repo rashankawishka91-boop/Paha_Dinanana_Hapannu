@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 
 const DEFAULT_GATEWAY_URLS = [
+  "https://www.traccar.org/sms/",
   "http://192.168.117.143:8082",
   "http://10.101.247.118:8082",
 ];
-const DEFAULT_API_KEY = "15c520a7-375b-41bf-bc5a-b4511e0c866f";
+const DEFAULT_CLOUD_TOKEN =
+  "cZSDTOYuSESgtZuHOKgtkU:APA91bH6knVZcDsCNMwEf3D0M74Hq-rpyLTZc6MYcNW8GtXA-nSxmmMaWbH3N0rcAvCfjsUg8TKh6cDhy2f81YT64_oDX1gBjJIR4tqdfRd4eTfc11qCqWg";
+const DEFAULT_LOCAL_KEY = "15c520a7-375b-41bf-bc5a-b4511e0c866f";
 const OTP_SECRET =
   process.env.OTP_SECRET ||
   process.env.TRACCAR_SMS_KEY ||
@@ -43,30 +46,34 @@ function verifySignedToken(token) {
   }
 }
 
-async function sendViaTraccar(urls, apiKey, to, message) {
+async function sendViaTraccar(urls, customApiKey, to, message) {
   let lastError = null;
   for (const rawUrl of urls) {
-    const url = rawUrl.trim().replace(/\/+$/, "");
+    const url = rawUrl.trim();
     if (!url) continue;
+    const isCloud = url.includes("traccar.org");
+    const targetUrl = isCloud ? (url.endsWith("/") ? url : `${url}/`) : url.replace(/\/+$/, "");
+    const authHeader =
+      customApiKey || (isCloud ? DEFAULT_CLOUD_TOKEN : DEFAULT_LOCAL_KEY);
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
-      const res = await fetch(url, {
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      const res = await fetch(targetUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: apiKey,
+          Authorization: authHeader,
         },
         body: JSON.stringify({ to, message }),
         signal: controller.signal,
       });
       clearTimeout(timeout);
       if (res.ok) {
-        return { ok: true, usedUrl: url };
+        return { ok: true, usedUrl: targetUrl };
       }
-      lastError = `HTTP ${res.status} from ${url}`;
+      lastError = `HTTP ${res.status} from ${targetUrl}`;
     } catch (err) {
-      lastError = `${url}: ${err?.name === "AbortError" ? "timeout" : err?.message || "network error"}`;
+      lastError = `${targetUrl}: ${err?.name === "AbortError" ? "timeout" : err?.message || "network error"}`;
     }
   }
   return { ok: false, error: lastError || "Could not reach Traccar SMS Gateway" };
@@ -125,7 +132,7 @@ export async function POST(req) {
       .filter(Boolean);
     const urls = configuredUrls.length > 0 ? configuredUrls : DEFAULT_GATEWAY_URLS;
     const apiKey = String(
-      body?.apiKey || process.env.TRACCAR_SMS_KEY || DEFAULT_API_KEY
+      body?.apiKey || process.env.TRACCAR_SMS_KEY || ""
     ).trim();
 
     const message = `පහ දිනන හපන්නු (190+ පේපර් පන්තිය)\nඔබගේ OTP කේතය: ${code}\nමෙය විනාඩි 5ක් සඳහා වලංගු වේ.`;

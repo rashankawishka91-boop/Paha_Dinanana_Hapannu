@@ -85,8 +85,9 @@ export default function Admin() {
     name: "",
     hotline: "",
     bank: "",
-    smsGatewayUrl: "http://192.168.117.143:8082, http://10.101.247.118:8082",
-    smsApiKey: "15c520a7-375b-41bf-bc5a-b4511e0c866f",
+    smsGatewayUrl: "https://www.traccar.org/sms/",
+    smsApiKey:
+      "cZSDTOYuSESgtZuHOKgtkU:APA91bH6knVZcDsCNMwEf3D0M74Hq-rpyLTZc6MYcNW8GtXA-nSxmmMaWbH3N0rcAvCfjsUg8TKh6cDhy2f81YT64_oDX1gBjJIR4tqdfRd4eTfc11qCqWg",
     newAdminPass: "",
   });
   const [settingsMsg, setSettingsMsg] = useState("");
@@ -98,10 +99,10 @@ export default function Admin() {
         name: S.set.name || "පහ දිනන හපන්නු",
         hotline: S.set.hotline || "0705 771 778",
         bank: S.set.bank || "",
-        smsGatewayUrl:
-          S.set.smsGatewayUrl ||
-          "http://192.168.117.143:8082, http://10.101.247.118:8082",
-        smsApiKey: S.set.smsApiKey || "15c520a7-375b-41bf-bc5a-b4511e0c866f",
+        smsGatewayUrl: S.set.smsGatewayUrl || "https://www.traccar.org/sms/",
+        smsApiKey:
+          S.set.smsApiKey ||
+          "cZSDTOYuSESgtZuHOKgtkU:APA91bH6knVZcDsCNMwEf3D0M74Hq-rpyLTZc6MYcNW8GtXA-nSxmmMaWbH3N0rcAvCfjsUg8TKh6cDhy2f81YT64_oDX1gBjJIR4tqdfRd4eTfc11qCqWg",
       }));
     }
   }, [ready, S.set]);
